@@ -1,42 +1,28 @@
-from abc import ABC
-from abc import abstractmethod
-import os
-from langchain_community.chat_models.tongyi import ChatTongyi, BaseChatModel
-from langchain_community.embeddings import DashScopeEmbeddings
+"""按角色创建并缓存模型，导入模块不会初始化模型或读取密钥。"""
+
+from functools import lru_cache
+
 from langchain_core.embeddings import Embeddings
-from langchain_openai import ChatOpenAI
-from typing import Optional
-from utils.config_handler import rag_conf
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-class BaseModelFactory(ABC):
-    @abstractmethod
-    def generator(self) -> Optional[Embeddings | BaseChatModel]:
-        pass
+from models.settings import ModelRole, get_model_config, get_api_key
 
 
-class ChatModelFactory(BaseModelFactory):
-    def generator(self) -> Optional[Embeddings | BaseChatModel]:
-        return ChatTongyi(model=rag_conf["chat_model_name"], streaming=True)
+@lru_cache(maxsize=2)
+def get_model(role: ModelRole) -> BaseChatModel:
+    if role == "embedding_model":
+        raise ValueError("向量模型请使用 get_embeddings()")
+    config = get_model_config(role)
+    key = get_api_key(role, config)
+    options = {"base_url": config.base_url} if config.base_url else {}
+    return ChatOpenAI(model=config.model_name, api_key=key, **options)
 
 
-class EmbeddingsFactory(BaseModelFactory):
-    def generator(self) -> Optional[Embeddings | BaseChatModel]:
-        return DashScopeEmbeddings(model=rag_conf["embedding_model_name"])
-    
-class OpenAIModelFactory(BaseModelFactory):
-    def generator(self) -> Optional[Embeddings | BaseChatModel]:
-        return ChatOpenAI(api_key=os.getenv("DASHSCOPE_API_KEY"), base_url="https://dashscope.aliyuncs.com/compatible-mode/v1", model=rag_conf["chat_model_name"])
-
-# class DeepSeekModelFactory(BaseModelFactory):
-#     def generator(self) -> Optional[Embeddings | BaseChatModel]:
-#         return ChatOpenAI(api_key=os.getenv("DEEPSEEK_API_KEY"), base_url="https://api.deepseek.com", model="deepseek-v4-pro")
-
-class MiniModelFactory(BaseModelFactory):
-    def generator(self) -> Optional[Embeddings | BaseChatModel]:
-        return ChatOpenAI(api_key=os.getenv("DASHSCOPE_API_KEY"), base_url="https://dashscope.aliyuncs.com/compatible-mode/v1", model=rag_conf["mini_model_name"])
-
-chat_model = ChatModelFactory().generator()
-embed_model = EmbeddingsFactory().generator()
-qwen3_openai = OpenAIModelFactory().generator()
-mini_model = MiniModelFactory().generator()
-# deepseek_openai = DeepSeekModelFactory().generator()
+@lru_cache(maxsize=1)
+def get_embeddings() -> Embeddings:
+    config = get_model_config("embedding_model")
+    key = get_api_key("embedding_model", config)
+    options = {"base_url": config.base_url} if config.base_url else {}
+    return OpenAIEmbeddings(model=config.model_name, api_key=key,
+        dimensions=config.dimensions, check_embedding_ctx_length=False, chunk_size=10, **options)

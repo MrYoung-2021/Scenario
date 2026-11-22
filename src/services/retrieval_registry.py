@@ -1,13 +1,14 @@
-"""Application-lifetime registry for standard and LightRAG backends."""
+"""Application-lifetime registry for Chroma and the published unified library."""
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+from threading import Lock
+from typing import TYPE_CHECKING
 
-from rag.lightrag_deepseek import LightRAGWrapper
-from rag.rag import RAG
-from services.retrieval_service import LazyLightRAGBackend, TieredRetriever
+if TYPE_CHECKING:
+    from rag.rag import RAG
+from services.retrieval_service import TieredRetriever
+from services.unified_retrieval_service import UnifiedKnowledgeBackend
 from services.knowledge_deposition_service import AIKnowledgeSummarizer, KnowledgeDepositionWorker
 from services.knowledge_promotion_service import KnowledgePromotionService
 from utils.config_handler import db_conf, rag_conf
@@ -16,45 +17,40 @@ from utils.config_handler import db_conf, rag_conf
 _retriever: TieredRetriever | None = None
 _feedback_retriever: TieredRetriever | None = None
 _deposition_worker: KnowledgeDepositionWorker | None = None
+_knowledge_store: RAG | None = None
+_feedback_store: RAG | None = None
+_store_lock = Lock()
 
 
-def _light_backend(scope: str) -> LazyLightRAGBackend:
-    root = Path(__file__).resolve().parents[2]
-    return LazyLightRAGBackend(
-        lambda: LightRAGWrapper(
-            working_dir=str(root / scope),
-            api_key=os.environ.get("DASHSCOPE_API_KEY") or os.environ.get("OPENAI_API_KEY"),
-            base_url=rag_conf["base_url"],
-            llm_model=rag_conf["chat_model_name"],
-            embedding_model=rag_conf["embedding_model_name"],
-        )
-    )
+def _create_store(collection_name: str) -> RAG:
+    from rag.rag import RAG
+
+    return RAG(collection_name)
 
 
-def _build(standard: RAG, *, include_lightrag: bool = True) -> TieredRetriever:
+def get_store(category: str) -> RAG:
+    """管理、检索及沉淀共用存储，反馈与事实知识使用独立集合。"""
+    global _knowledge_store, _feedback_store
+    with _store_lock:
+        if category == "feedback":
+            if _feedback_store is None:
+                _feedback_store = _create_store(db_conf["feedback_collection_name"])
+            return _feedback_store
+        if _knowledge_store is None:
+            _knowledge_store = _create_store(db_conf["data_collection_name"])
+        return _knowledge_store
+
+
+def _build(standard: RAG, *, include_unified: bool = True) -> TieredRetriever:
     settings = rag_conf["retrieval"]
-    fallbacks = {}
-    if include_lightrag:
-        fallbacks = {
-            scope: _light_backend(scope)
-            for scope in (
-                "environment",
-                "red_formation",
-                "blue_formation",
-                "red_weapon",
-                "blue_weapon",
-                "red_task",
-                "blue_task",
-            )
-        }
     return TieredRetriever(
         standard,
-        fallbacks,
         score_threshold=float(settings["score_threshold"]),
         standard_top_k=int(settings["standard_top_k"]),
         lightrag_top_k=int(settings["lightrag_top_k"]),
         minimum_verified_hits=int(settings["minimum_verified_hits"]),
-        deposition_dispatcher=get_deposition_worker() if include_lightrag else None,
+        deposition_dispatcher=get_deposition_worker() if include_unified else None,
+        unified_backend=UnifiedKnowledgeBackend() if include_unified else None,
     )
 
 
@@ -65,7 +61,7 @@ def get_deposition_worker() -> KnowledgeDepositionWorker | None:
         return None
     if _deposition_worker is None:
         _deposition_worker = KnowledgeDepositionWorker(
-            KnowledgePromotionService(RAG()),
+            KnowledgePromotionService(get_store("environment")),
             AIKnowledgeSummarizer(),
             queue_size=int(settings.get("queue_size", 100)),
             worker_count=int(settings.get("worker_count", 2)),
@@ -81,7 +77,8 @@ async def start_deposition_worker() -> None:
 
 
 async def stop_deposition_worker() -> None:
-    worker = get_deposition_worker()
+    # 清理不能隐式创建尚未使用的 Chroma 或后台消费者。
+    worker = _deposition_worker
     if worker is not None:
         await worker.stop(float(rag_conf.get("knowledge_deposition", {}).get("shutdown_timeout_seconds", 10)))
 
@@ -89,7 +86,7 @@ async def stop_deposition_worker() -> None:
 def get_tiered_retriever() -> TieredRetriever:
     global _retriever
     if _retriever is None:
-        _retriever = _build(RAG())
+        _retriever = _build(get_store("environment"))
     return _retriever
 
 
@@ -97,7 +94,7 @@ def get_feedback_retriever() -> TieredRetriever:
     global _feedback_retriever
     if _feedback_retriever is None:
         _feedback_retriever = _build(
-            RAG(db_conf["feedback_collection_name"]),
-            include_lightrag=False,
+            get_store("feedback"),
+            include_unified=False,
         )
     return _feedback_retriever

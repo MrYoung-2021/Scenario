@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from pydantic import ValidationError
 
-from repositories.scenario_repository import STEP_ORDER, ScenarioRepository
+from repositories.scenario_repository import ScenarioRepository
+from repositories.mission_brief_repository import MissionBriefRepositoryError
 from schemas.scenario import (
     BackgroundInput,
     FormationInput,
@@ -12,6 +14,10 @@ from schemas.scenario import (
     StepType,
     TaskInput,
 )
+from utils.logger import get_logger, log_event
+
+
+logger = get_logger(__name__)
 
 
 INPUT_MODELS = {
@@ -41,9 +47,19 @@ class ScenarioService:
     def __init__(self, repository: ScenarioRepository):
         self.repository = repository
 
-    async def create(self, title: str) -> dict[str, Any]:
-        scenario_id = await self.repository.create(title.strip())
-        return await self.get(scenario_id)
+    async def create(
+        self, title: str, start_with_brief: bool = False
+    ) -> dict[str, Any]:
+        scenario_id = await self.repository.create(title.strip(), start_with_brief)
+        scenario = await self.get(scenario_id)
+        log_event(
+            logger,
+            logging.INFO,
+            "scenario_created",
+            scenario_id=scenario_id,
+            start_with_brief=start_with_brief,
+        )
+        return scenario
 
     async def list(self) -> list[dict[str, Any]]:
         return await self.repository.list()
@@ -56,6 +72,13 @@ class ScenarioService:
             step = StepType(item["step_type"])
             if step != StepType.FINAL:
                 item["input"] = normalize_step_input(step, item["input"])
+        from repositories.mission_brief_repository import MissionBriefRepository
+        from services.mission_brief_service import MissionBriefService
+
+        metadata = await MissionBriefService(
+            MissionBriefRepository(self.repository.conn)
+        ).get_scenario_metadata(scenario_id)
+        scenario.update(metadata)
         return scenario
 
     async def save_input(
@@ -63,6 +86,7 @@ class ScenarioService:
         scenario_id: str,
         step: StepType,
         input_data: dict[str, Any],
+        draft_revision: int | None = None,
     ) -> dict[str, Any]:
         if step == StepType.FINAL:
             raise ScenarioServiceError("STEP_HAS_NO_INPUT", "Final step has no editable input")
@@ -83,9 +107,17 @@ class ScenarioService:
                 "INVALID_STEP_INPUT",
                 "步骤输入校验失败",
                 422,
-                errors=exc.errors(include_url=False),
+                errors=_validation_errors(exc),
             ) from exc
-        await self.repository.save_input(scenario_id, step, validated.model_dump(mode="json"))
+        try:
+            await self.repository.save_input(
+                scenario_id,
+                step,
+                validated.model_dump(mode="json"),
+                draft_revision,
+            )
+        except MissionBriefRepositoryError as exc:
+            raise brief_repository_error(exc) from exc
         return await self.get(scenario_id)
 
     async def validate_prerequisites(self, scenario_id: str, step: StepType) -> None:
@@ -103,13 +135,18 @@ class ScenarioService:
     async def confirm(self, scenario_id: str, step: StepType, version: int) -> dict[str, Any]:
         await self.get(scenario_id)
         await self.validate_prerequisites(scenario_id, step)
-        if not await self.repository.confirm(scenario_id, step, version):
+        try:
+            confirmed = await self.repository.confirm(scenario_id, step, version)
+        except MissionBriefRepositoryError as exc:
+            raise brief_repository_error(exc) from exc
+        if not confirmed:
             raise ScenarioServiceError(
                 "VERSION_CONFLICT",
                 "The requested version is no longer current",
                 409,
                 version=version,
             )
+        log_event(logger, logging.INFO, "scenario_step_confirmed", scenario_id=scenario_id, step=str(step), version=version)
         return await self.get(scenario_id)
 
     async def versions(self, scenario_id: str, step: StepType) -> list[dict[str, Any]]:
@@ -119,6 +156,7 @@ class ScenarioService:
     async def delete(self, scenario_id: str) -> None:
         if not await self.repository.delete(scenario_id):
             raise ScenarioServiceError("SCENARIO_NOT_FOUND", "Scenario not found", 404)
+        log_event(logger, logging.INFO, "scenario_deleted", scenario_id=scenario_id)
 
 
 def normalize_step_input(step: StepType, input_data: dict[str, Any]) -> dict[str, Any]:
@@ -171,3 +209,27 @@ def normalize_step_input(step: StepType, input_data: dict[str, Any]) -> dict[str
     for key in ("level", "action_types", "task_types", "phase_template"):
         data.pop(key, None)
     return data
+
+
+def validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
+    return [
+        {
+            **{key: value for key, value in item.items() if key != "ctx"},
+            "loc": [str(part) for part in item.get("loc", ())],
+        }
+        for item in exc.errors(include_url=False)
+    ]
+
+
+_validation_errors = validation_errors
+
+
+def brief_repository_error(exc: MissionBriefRepositoryError) -> ScenarioServiceError:
+    status = 409
+    if exc.code == "SCENARIO_NOT_FOUND":
+        status = 404
+    elif exc.code in {"INVALID_MISSION_BRIEF", "INVALID_DRAFT_INPUT", "INVALID_STEP", "INVALID_DRAFT"}:
+        status = 422
+    elif exc.code == "STEP_HAS_NO_DRAFT":
+        status = 400
+    return ScenarioServiceError(exc.code, exc.message, status, **exc.details)

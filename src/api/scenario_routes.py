@@ -5,6 +5,13 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import StreamingResponse
 
 from repositories.scenario_repository import ScenarioRepository
+from repositories.mission_brief_repository import MissionBriefRepository
+from schemas.mission_brief import (
+    ApplyPrefillRequest,
+    DraftUpdate,
+    MissionBriefAnalyzeRequest,
+    MissionBriefUpdate,
+)
 from schemas.scenario import (
     ConfirmRequest,
     GenerationRequest,
@@ -13,6 +20,7 @@ from schemas.scenario import (
     StepType,
 )
 from services.generation_service import GenerationService, encode_ndjson
+from services.mission_brief_service import MissionBriefService
 from services.retrieval_registry import get_tiered_retriever
 from services.retrieval_registry import get_deposition_worker
 from services.scenario_service import ScenarioService
@@ -55,11 +63,27 @@ def get_scenario_service(request: Request) -> ScenarioService:
 ScenarioServiceDependency = Annotated[ScenarioService, Depends(get_scenario_service)]
 
 
+def get_mission_brief_service(request: Request) -> MissionBriefService:
+    repository = MissionBriefRepository(request.app.state.sqlite_conn.conn)
+    analyzer = getattr(request.app.state, "mission_brief_analyzer", None)
+    return MissionBriefService(
+        repository,
+        analyzer=analyzer,
+        options=load_scenario_options(),
+    )
+
+
+MissionBriefServiceDependency = Annotated[
+    MissionBriefService,
+    Depends(get_mission_brief_service),
+]
+
+
 def get_generation_service(request: Request) -> GenerationService:
     repository = ScenarioRepository(request.app.state.sqlite_conn.conn)
     generator = getattr(request.app.state, "scenario_generator", None)
     if generator is None:
-        from agents.new_agent import LangChainScenarioGenerator
+        from agents.scenario_generator import LangChainScenarioGenerator
 
         generator = LangChainScenarioGenerator()
     return GenerationService(repository, ScenarioService(repository), generator)
@@ -110,7 +134,7 @@ async def scenario_options_alias():
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_scenario(payload: ScenarioCreate, service: ScenarioServiceDependency):
-    return await service.create(payload.title)
+    return await service.create(payload.title, payload.start_with_brief)
 
 
 @router.get("")
@@ -121,6 +145,51 @@ async def list_scenarios(service: ScenarioServiceDependency):
 @router.get("/{scenario_id}")
 async def get_scenario(scenario_id: str, service: ScenarioServiceDependency):
     return await service.get(scenario_id)
+
+
+@router.get("/{scenario_id}/mission-brief")
+async def get_mission_brief(
+    scenario_id: str, service: MissionBriefServiceDependency
+):
+    return await service.get_state(scenario_id)
+
+
+@router.put("/{scenario_id}/mission-brief")
+async def update_mission_brief(
+    scenario_id: str,
+    payload: MissionBriefUpdate,
+    service: MissionBriefServiceDependency,
+):
+    return await service.update_brief(
+        scenario_id, payload.text, payload.base_revision, payload.status
+    )
+
+
+@router.post("/{scenario_id}/mission-brief/analyze")
+async def analyze_mission_brief(
+    scenario_id: str,
+    payload: MissionBriefAnalyzeRequest,
+    service: MissionBriefServiceDependency,
+):
+    return await service.analyze(
+        scenario_id, payload.request_id, payload.brief_revision
+    )
+
+
+@router.post("/{scenario_id}/mission-brief/apply")
+async def apply_mission_brief(
+    scenario_id: str,
+    payload: ApplyPrefillRequest,
+    service: MissionBriefServiceDependency,
+):
+    return await service.apply(
+        scenario_id,
+        payload.analysis_id,
+        payload.brief_revision,
+        payload.base_draft_revisions,
+        payload.request_id,
+        payload.override_paths,
+    )
 
 
 @router.post("/{scenario_id}/tactic-recommendations")
@@ -144,7 +213,34 @@ async def save_step_input(
     payload: StepInputUpdate,
     service: ScenarioServiceDependency,
 ):
-    return await service.save_input(scenario_id, step, payload.input)
+    return await service.save_input(
+        scenario_id, step, payload.input, payload.draft_revision
+    )
+
+
+@router.get("/{scenario_id}/steps/{step}/draft")
+async def get_step_draft(
+    scenario_id: str,
+    step: StepType,
+    service: MissionBriefServiceDependency,
+):
+    return await service.get_draft(scenario_id, step)
+
+
+@router.put("/{scenario_id}/steps/{step}/draft")
+async def save_step_draft(
+    scenario_id: str,
+    step: StepType,
+    payload: DraftUpdate,
+    service: MissionBriefServiceDependency,
+):
+    return await service.save_draft(
+        scenario_id,
+        step,
+        payload.input,
+        payload.base_revision,
+        payload.touched_paths,
+    )
 
 
 @router.post("/{scenario_id}/steps/{step}/confirm")

@@ -97,20 +97,7 @@ async def get_location_profile(
         longitude=longitude,
         source="amap",
     )
-    try:
-        return await service.profile(payload, season)
-    except ValueError as exc:
-        return JSONResponse(
-            status_code=400,
-            content={"error": {"code": "INVALID_LOCATION", "message": str(exc)}},
-        )
-    except LocationProviderError as exc:
-        return JSONResponse(
-            status_code=503,
-            content={
-                "error": {
-                    "code": "LOCATION_PROFILE_UNAVAILABLE",
-                    "message": str(exc),
-                }
-            },
-        )
+    return await location_profile(
+        LocationProfileRequest(location=payload, season=season),
+        service,
+    )

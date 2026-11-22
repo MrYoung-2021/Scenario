@@ -1,0 +1,12 @@
+# 相对目录以仓库根目录为基准，与启动 cwd 无关。
+directory: logs
+filename: scenario_agent.log
+level: INFO
+console: true
+# 输出格式支持 text（默认）或 jsonl。
+format: text
+# 单进程按大小轮转：当前文件 + 最多 5 个历史文件。
+max_bytes: 10485760
+backup_count: 5
+# 可选按模块覆盖级别，例如: {"services.retrieval_service": "DEBUG", "httpx": "WARNING"}
+module_levels: {}

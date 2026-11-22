@@ -1,5 +1,4 @@
 import pytest
-import logging
 
 from schemas.retrieval import RetrievedItem, RetrievalQuery
 from services.retrieval_service import TieredRetriever
@@ -27,33 +26,36 @@ class StandardBackend:
         return self.items
 
 
-class LightBackend:
+class UnifiedBackend:
     def __init__(self, content):
         self.content = content
         self.calls = []
 
-    async def query(self, query, *, top_k):
-        self.calls.append((query, top_k))
-        return self.content
+    async def retrieve(self, request, *, top_k):
+        self.calls.append((request.query, top_k))
+        return [RetrievedItem(
+            content=self.content, backend="lightrag", category=request.category,
+            source="unified", source_id="revision:chunk-1", metadata={"side": "shared"},
+        )]
 
 
-def retriever(standard, fallbacks=None, minimum=1):
+def retriever(standard, unified=None, minimum=1):
     return TieredRetriever(
         standard,
-        fallbacks or {},
         score_threshold=0.65,
         standard_top_k=5,
         lightrag_top_k=4,
         minimum_verified_hits=minimum,
+        unified_backend=unified,
     )
 
 
 @pytest.mark.asyncio
 async def test_verified_standard_hits_suppress_lightrag() -> None:
     standard = StandardBackend([item("verified", score=0.88)])
-    light = LightBackend("fallback")
+    light = UnifiedBackend("fallback")
 
-    result = await retriever(standard, {"environment": light}).retrieve(
+    result = await retriever(standard, light).retrieve(
         RetrievalQuery(query="weather", category="environment")
     )
 
@@ -70,93 +72,32 @@ async def test_verified_standard_hits_suppress_lightrag() -> None:
         ([], "no_standard_hits"),
         ([item("weak", score=0.2)], "low_relevance"),
         ([item("draft", score=0.9, verified=False)], "unverified_only"),
+        ([item("verified", score=0.9)], "insufficient_verified_hits"),
     ],
 )
 async def test_weak_standard_results_use_matching_fallback(items, reason) -> None:
-    light = LightBackend("scoped context")
-    result = await retriever(StandardBackend(items), {"environment": light}).retrieve(
+    light = UnifiedBackend("scoped context")
+    result = await retriever(StandardBackend(items), light, minimum=2).retrieve(
         RetrievalQuery(query="weather", category="environment")
     )
 
     assert result.fallback_reason == reason
-    assert result.fallback_scopes == ["environment"]
+    assert result.fallback_scopes == ["unified"]
     assert light.calls == [("weather", 4)]
 
 
 @pytest.mark.asyncio
-async def test_task_queries_both_sides_and_deduplicates_merged_results() -> None:
+async def test_task_deduplicates_standard_and_unified_results() -> None:
     duplicate = item("same guidance", score=0.9, verified=False, category="task")
-    red = LightBackend("same guidance")
-    blue = LightBackend("blue guidance")
+    unified = UnifiedBackend("same guidance")
 
     result = await retriever(
         StandardBackend([duplicate]),
-        {"red_task": red, "blue_task": blue},
+        unified,
     ).retrieve(RetrievalQuery(query="planning", category="task", side="all"))
 
-    assert result.fallback_scopes == ["red_task", "blue_task"]
-    assert [entry.content for entry in result.items] == ["same guidance", "blue guidance"]
-
-
-@pytest.mark.asyncio
-async def test_tactics_level_and_side_route_to_matching_weapon_scope() -> None:
-    red = LightBackend("campaign tactics")
-    result = await retriever(StandardBackend([]), {"red_weapon": red}).retrieve(
-        RetrievalQuery(
-            query="campaign maneuver",
-            category="tactics_campaign",
-            level="campaign",
-            side="red",
-        )
-    )
-
-    assert result.fallback_scopes == ["red_weapon"]
-    assert result.items[0].category == "tactics_campaign"
-    assert red.calls == [("campaign maneuver", 4)]
-
-
-@pytest.mark.asyncio
-async def test_retrieval_logs_hit_and_fallback_statistics(caplog) -> None:
-    light = LightBackend("fallback")
-    with caplog.at_level(logging.INFO, logger="ScenarioAgent"):
-        await retriever(StandardBackend([]), {"environment": light}).retrieve(
-            RetrievalQuery(query="weather", category="environment")
-        )
-
-    assert "event=rag_retrieval" in caplog.text
-    assert "standard_hit_count=0" in caplog.text
-    assert "lightrag_fallback_count=1" in caplog.text
-    assert "lightrag_fallback_rate=1.0" in caplog.text
-
-
-@pytest.mark.asyncio
-async def test_lightrag_fallback_dispatches_scoped_deposition_job() -> None:
-    class Dispatcher:
-        def __init__(self):
-            self.jobs = []
-
-        def dispatch(self, job):
-            self.jobs.append(job)
-            return True
-
-    dispatcher = Dispatcher()
-    result = await TieredRetriever(
-        StandardBackend([]),
-        {"red_task": LightBackend("task context")},
-        score_threshold=0.65,
-        standard_top_k=5,
-        lightrag_top_k=4,
-        minimum_verified_hits=1,
-        deposition_dispatcher=dispatcher,
-    ).retrieve(RetrievalQuery(query="planning", category="task", side="red"))
-
-    assert result.used_fallback is True
-    assert len(dispatcher.jobs) == 1
-    job = dispatcher.jobs[0]
-    assert job.category == "task"
-    assert job.side == "red"
-    assert job.scope == "red_task"
-    assert job.mode == "summarize"
+    assert result.fallback_scopes == ["unified"]
+    assert result.items == [duplicate]
 
 
 @pytest.mark.asyncio
@@ -174,12 +115,12 @@ async def test_oversized_fallback_is_bounded_for_deposition_without_failing_retr
     dispatcher = Dispatcher()
     result = await TieredRetriever(
         StandardBackend([]),
-        {"red_task": LightBackend(content)},
         score_threshold=0.65,
         standard_top_k=5,
         lightrag_top_k=4,
         minimum_verified_hits=1,
         deposition_dispatcher=dispatcher,
+        unified_backend=UnifiedBackend(content),
     ).retrieve(RetrievalQuery(query=query, category="task", side="red"))
 
     assert result.items[0].content == content

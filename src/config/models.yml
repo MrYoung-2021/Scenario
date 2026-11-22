@@ -1,0 +1,20 @@
+# 所有模型统一使用 OpenAI 兼容接口。
+# base_url 可省略、填 null 或空字符串；为空时沿用 SDK 默认配置。
+# api_key_env 仅填写服务端环境变量名称，禁止填写密钥值。修改后重启服务。
+chat_model:
+  model_name: deepseek-v4.1-flash
+  base_url: http://127.0.0.1:8788/v1
+  api_key_env: WB_API_KEY
+
+mini_model:
+  model_name: deepseek-v4.1-flash
+  base_url: http://127.0.0.1:8788/v1
+  api_key_env: WB_API_KEY
+
+# Chroma、LightRAG、统一导入及中文化共用的向量模型。
+embedding_model:
+  model_name: text-embedding-v4
+  base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  api_key_env: DASHSCOPE_API_KEY
+  dimensions: 1024
+  max_token_size: 2048

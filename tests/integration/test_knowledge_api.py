@@ -1,8 +1,20 @@
+import asyncio
+import threading
+
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 import pytest
 
 from api import knowledge_routes
+from api.system_routes import router as system_router
+from services import retrieval_registry
+
+
+@pytest.fixture(autouse=True)
+def forbid_real_knowledge_store(monkeypatch):
+    def unexpected_store(*args, **kwargs):
+        raise AssertionError('知识 API 测试必须显式注入所有存储替身')
+    monkeypatch.setattr(retrieval_registry, '_create_store', unexpected_store)
 
 
 class Store:
@@ -35,21 +47,11 @@ class Store:
 
 
 @pytest.mark.asyncio
-async def test_knowledge_base_names_use_battle_method_wording() -> None:
-    app = FastAPI()
-    app.include_router(knowledge_routes.router)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.get("/api/get_knowledge_bases")
-
-    names = {item["kb_id"]: item["name"] for item in response.json()}
-    assert names["tactics_campaign"] == "战役级战法知识库"
-    assert names["tactics_tactical"] == "战术级战法知识库"
-
-
-@pytest.mark.asyncio
 async def test_knowledge_creation_review_and_duplicate_contract(monkeypatch) -> None:
     store = Store()
-    monkeypatch.setattr(knowledge_routes, "_knowledge_store", store)
+    monkeypatch.setattr(retrieval_registry, "_knowledge_store", store)
+    # 审核先查反馈库；同时替换它，避免测试初始化用户 Chroma。
+    monkeypatch.setattr(retrieval_registry, "_feedback_store", Store())
     app = FastAPI()
     app.include_router(knowledge_routes.router)
 
@@ -85,8 +87,8 @@ async def test_delete_returns_404_when_missing_and_supports_kb_hint(monkeypatch)
     store = Store()
     store.entry = {"content": "delete me"}
     feedback = Store()
-    monkeypatch.setattr(knowledge_routes, "_knowledge_store", store)
-    monkeypatch.setattr(knowledge_routes, "_feedback_store", feedback)
+    monkeypatch.setattr(retrieval_registry, "_knowledge_store", store)
+    monkeypatch.setattr(retrieval_registry, "_feedback_store", feedback)
     app = FastAPI()
     app.include_router(knowledge_routes.router)
 
@@ -103,8 +105,8 @@ async def test_delete_scans_later_feedback_store(monkeypatch) -> None:
     standard = Store()
     feedback = Store()
     feedback.entry = {"content": "feedback"}
-    monkeypatch.setattr(knowledge_routes, "_knowledge_store", standard)
-    monkeypatch.setattr(knowledge_routes, "_feedback_store", feedback)
+    monkeypatch.setattr(retrieval_registry, "_knowledge_store", standard)
+    monkeypatch.setattr(retrieval_registry, "_feedback_store", feedback)
     app = FastAPI()
     app.include_router(knowledge_routes.router)
 
@@ -113,3 +115,41 @@ async def test_delete_scans_later_feedback_store(monkeypatch) -> None:
 
     assert deleted.json() == {"success": True}
     assert feedback.entry is None
+
+
+@pytest.mark.asyncio
+async def test_knowledge_write_keeps_health_responsive_and_serializes_duplicates(monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    loop_thread = threading.get_ident()
+
+    class BlockingStore(Store):
+        writes = 0
+
+        def add_text(self, content, category, metadata):
+            assert threading.get_ident() != loop_thread
+            self.writes += 1
+            started.set()
+            assert release.wait(3), "test did not release storage"
+            return super().add_text(content, category, metadata)
+
+    store = BlockingStore()
+    monkeypatch.setattr(retrieval_registry, "_knowledge_store", store)
+    app = FastAPI()
+    app.include_router(knowledge_routes.router)
+    app.include_router(system_router)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        payload = {"kb_id": "expert", "content": "same content", "source": "manual"}
+        first = asyncio.create_task(client.post("/api/add_knowledge", json=payload))
+        second = None
+        try:
+            assert await asyncio.to_thread(started.wait, 2)
+            assert not first.done()
+            second = asyncio.create_task(client.post("/api/add_knowledge", json=payload))
+            health = await asyncio.wait_for(client.get("/api/health"), timeout=1)
+            assert health.json() == {"status": "ok"}
+        finally:
+            release.set()
+            responses = await asyncio.gather(*(task for task in (first, second) if task is not None))
+    assert all(response.status_code == 201 for response in responses)
+    assert [response.json()["duplicate"] for response in responses] == [False, True]
+    assert store.writes == 1

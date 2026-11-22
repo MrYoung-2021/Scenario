@@ -1,12 +1,9 @@
 from enum import StrEnum
-from typing import Any, Annotated, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from schemas.location import LocationProfile, LocationResult
-
-
-LocationSelection = LocationResult
 
 
 class StepType(StrEnum):
@@ -36,7 +33,7 @@ class BackgroundInput(BaseModel):
     model_config = {"extra": "forbid"}
 
     location_mode: Literal["exact_location", "terrain_template"]
-    location: LocationSelection | None = None
+    location: LocationResult | None = None
     location_profile: LocationProfile | None = None
     terrain_types: list[str] = Field(default_factory=list, max_length=11)
     custom_terrain_types: list[str] = Field(default_factory=list, max_length=10)
@@ -240,18 +237,14 @@ def _unique_text(values: list[str], *, max_item_length: int) -> list[str]:
     return normalized
 
 
-StepInput = Annotated[
-    BackgroundInput | FormationInput | TaskInput,
-    Field(union_mode="left_to_right"),
-]
-
-
 class ScenarioCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    start_with_brief: bool = False
 
 
 class StepInputUpdate(BaseModel):
     input: dict[str, Any]
+    draft_revision: int | None = Field(default=None, ge=0)
 
 
 class ConfirmRequest(BaseModel):
@@ -276,12 +269,3 @@ class GenerationRequest(BaseModel):
                 "base_version and revision_instruction are only valid in revise mode"
             )
         return self
-
-
-class ScenarioSummary(BaseModel):
-    id: str
-    title: str
-    current_step: StepType
-    status: str
-    created_at: str
-    updated_at: str

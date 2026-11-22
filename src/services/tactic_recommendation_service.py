@@ -20,12 +20,12 @@ from schemas.retrieval import (
     TacticRecommendations,
 )
 from schemas.scenario import StepStatus, StepType
-from services.retrieval_service import TieredRetriever
-from services.retrieval_service import DepositionDispatcher
+from services.retrieval_service import DepositionDispatcher, TieredRetriever
 from services.scenario_service import ScenarioService, ScenarioServiceError
+from utils.logger import bind_log_context, get_log_context, get_logger, log_event
 
 
-logger = logging.getLogger("ScenarioAgent")
+logger = get_logger(__name__)
 
 
 class _GeneratedRecommendation(BaseModel):
@@ -110,37 +110,44 @@ class TacticRecommendationService:
         cache_key = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         cached = self._cache.get(cache_key)
         now = self.clock()
-        if cached and cached.expires_at > now:
-            self._cache.move_to_end(cache_key)
-            return cached.value.model_copy(update={"cache_hit": True})
-        if cached:
-            self._cache.pop(cache_key, None)
+        with bind_log_context(scenario_id=scenario_id):
+            if cached and cached.expires_at > now:
+                self._cache.move_to_end(cache_key)
+                return cached.value.model_copy(update={"cache_hit": True})
+            if cached:
+                self._cache.pop(cache_key, None)
 
-        try:
-            value = await asyncio.wait_for(
-                self._retrieve_and_summarize(context),
-                timeout=self.timeout_seconds,
-            )
-        except TimeoutError as exc:
-            logger.warning(
-                "event=tactic_recommendation_timeout scenario_id=%s timeout_seconds=%s",
-                scenario_id,
-                self.timeout_seconds,
-            )
-            raise ScenarioServiceError(
-                "RECOMMENDATION_UNAVAILABLE",
-                "战法推荐暂时不可用，可继续使用自定义输入",
-                503,
-            ) from exc
-        except Exception as exc:
-            logger.exception(
-                "event=tactic_recommendation_failed scenario_id=%s", scenario_id
-            )
-            raise ScenarioServiceError(
-                "RECOMMENDATION_UNAVAILABLE",
-                "战法推荐暂时不可用，可继续使用自定义输入",
-                503,
-            ) from exc
+            try:
+                value = await asyncio.wait_for(
+                    self._retrieve_and_summarize(context),
+                    timeout=self.timeout_seconds,
+                )
+            except TimeoutError as exc:
+                log_event(
+                    logger,
+                    logging.WARNING,
+                    "tactic_recommendation_timeout",
+                    scenario_id=scenario_id,
+                    timeout_seconds=self.timeout_seconds,
+                )
+                raise ScenarioServiceError(
+                    "RECOMMENDATION_UNAVAILABLE",
+                    "战法推荐暂时不可用，可继续使用自定义输入",
+                    503,
+                ) from exc
+            except Exception as exc:
+                log_event(
+                    logger,
+                    logging.ERROR,
+                    "tactic_recommendation_failed",
+                    exc_info=True,
+                    scenario_id=scenario_id,
+                )
+                raise ScenarioServiceError(
+                    "RECOMMENDATION_UNAVAILABLE",
+                    "战法推荐暂时不可用，可继续使用自定义输入",
+                    503,
+                ) from exc
 
         self._cache[cache_key] = _CacheEntry(
             expires_at=self.clock() + self.cache_ttl_seconds,
@@ -204,6 +211,9 @@ class TacticRecommendationService:
         context_hash = hashlib.sha256(
             json.dumps(context, ensure_ascii=False, sort_keys=True).encode("utf-8")
         ).hexdigest()
+        ctx = get_log_context()
+        request_id = str(ctx["request_id"]) if ctx.get("request_id") is not None else None
+        scenario_id = str(ctx["scenario_id"]) if ctx.get("scenario_id") is not None else None
         jobs = [
             *(
                 DepositionJob(
@@ -217,6 +227,8 @@ class TacticRecommendationService:
                     source_id=item.id,
                     context_hash=context_hash,
                     mode="direct",
+                    request_id=request_id,
+                    scenario_id=scenario_id,
                 )
                 for item in recommendations.campaign_tactics
             ),
@@ -232,6 +244,8 @@ class TacticRecommendationService:
                     source_id=item.id,
                     context_hash=context_hash,
                     mode="direct",
+                    request_id=request_id,
+                    scenario_id=scenario_id,
                 )
                 for item in recommendations.tactical_tactics
             ),
@@ -247,6 +261,8 @@ class TacticRecommendationService:
                     source_id=item.id,
                     context_hash=context_hash,
                     mode="direct",
+                    request_id=request_id,
+                    scenario_id=scenario_id,
                 )
                 for side, items in (("red", recommendations.red_objectives), ("blue", recommendations.blue_objectives))
                 for item in items
@@ -256,7 +272,15 @@ class TacticRecommendationService:
             try:
                 dispatcher.dispatch(job)
             except Exception:
-                logger.exception("event=knowledge_deposition_failed reason=dispatch_exception category=%s source_id=%s", job.category, job.source_id)
+                log_event(
+                    logger,
+                    logging.ERROR,
+                    "knowledge_deposition_failed",
+                    exc_info=True,
+                    reason="dispatch_exception",
+                    category=job.category,
+                    source_id=job.source_id,
+                )
 
 
 def _compact_context(context: dict[str, Any]) -> str:
@@ -290,9 +314,9 @@ async def _summarize_recommendations(
     model: Any | None = None,
 ) -> _GeneratedRecommendations:
     if model is None:
-        from models.factory import mini_model
+        from models.factory import get_model
 
-        model = mini_model
+        model = get_model("mini_model")
     if model is None:
         raise RuntimeError("战法推荐模型未配置")
 

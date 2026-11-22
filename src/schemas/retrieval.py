@@ -77,6 +77,8 @@ class DepositionJob(BaseModel):
     domain: str = Field(default="general", max_length=120)
     scenario_type: str = Field(default="all", max_length=120)
     context_hash: str = Field(default="", max_length=128)
+    request_id: str | None = Field(default=None, max_length=64)
+    scenario_id: str | None = Field(default=None, max_length=64)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 

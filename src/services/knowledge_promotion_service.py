@@ -1,4 +1,4 @@
-"""Validation, normalization, and review for reusable knowledge."""
+"""可复用知识的规范化、内容去重与未审核条目写入。"""
 
 from __future__ import annotations
 
@@ -16,10 +16,6 @@ class KnowledgeStore(Protocol):
     def set_verified(self, knowledge_id: str, verified: bool) -> bool: ...
 
 
-class KnowledgeSummarizer(Protocol):
-    async def summarize(self, content: str, *, source: str) -> list[StructuredKnowledgeEntry]: ...
-
-
 def normalize_knowledge_content(content: str) -> str:
     return re.sub(r"\s+", " ", content).strip().casefold()
 
@@ -32,16 +28,6 @@ class KnowledgePromotionService:
     def __init__(self, store: KnowledgeStore) -> None:
         self.store = store
 
-    async def summarize_and_promote(
-        self,
-        content: str,
-        *,
-        source: str,
-        source_id: str,
-        summarizer: KnowledgeSummarizer,
-    ) -> list[dict]:
-        entries = await summarizer.summarize(content, source=source)
-        return self.promote(entries, source=source, source_id=source_id)
 
     def promote(
         self,
@@ -81,7 +67,3 @@ class KnowledgePromotionService:
             )
             results.extend({"k_id": knowledge_id, "duplicate": False} for knowledge_id in ids)
         return results
-
-    def approve(self, knowledge_id: str) -> bool:
-        return self.store.set_verified(knowledge_id, True)
-

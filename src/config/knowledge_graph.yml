@@ -1,0 +1,31 @@
+enabled: true
+mode: unified
+default_source_id: unified
+limits:
+  default_nodes: 200
+  max_nodes: 500
+  default_edges: 400
+  max_edges: 1000
+  max_depth: 2
+  search_page_size: 20
+  search_max_page_size: 100
+  cache_ttl_seconds: 30
+  max_cached_sources: 2
+  read_timeout_seconds: 60
+  max_parallel_reads: 2
+  max_file_bytes: 1073741824
+# 封存的历史源，仅供管理员显式使用 legacy 模式查阅；Agent 不再连接这些目录。
+legacy_sources:
+  - {source_id: environment, label: 环境知识, working_dir: environment, scope: environment}
+  - {source_id: red_formation, label: 红方编成, working_dir: red_formation, scope: red_formation}
+  - {source_id: blue_formation, label: 蓝方编成, working_dir: blue_formation, scope: blue_formation}
+  - {source_id: red_weapon, label: 红方武器, working_dir: red_weapon, scope: red_weapon}
+  - {source_id: blue_weapon, label: 蓝方武器, working_dir: blue_weapon, scope: blue_weapon}
+  - {source_id: red_task, label: 红方任务, working_dir: red_task, scope: red_task}
+  - {source_id: blue_task, label: 蓝方任务, working_dir: blue_task, scope: blue_task}
+unified_source:
+  source_id: unified
+  label: 统一知识库
+  provider: file
+  working_dir: null
+  metadata_version: 1

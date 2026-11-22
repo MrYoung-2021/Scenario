@@ -1,0 +1,5 @@
+prompt_version: mission-brief-v1
+max_input_characters: 2000
+timeout_seconds: 60
+temperature: 0
+max_repair_attempts: 1

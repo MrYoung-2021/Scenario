@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 import time
 from typing import Any, Protocol
@@ -16,6 +17,10 @@ import httpx
 from schemas.location import LocationProfile, LocationProfileSummary, LocationResult
 from schemas.retrieval import RetrievalQuery, RetrievalResult
 from utils.config_handler import location_conf
+from utils.logger import get_logger, log_event
+
+
+logger = get_logger(__name__)
 
 
 class LocationProviderError(RuntimeError):
@@ -56,6 +61,7 @@ class AmapLocationProvider:
         self._last_request_started: float | None = None
 
     async def search(self, query: str, limit: int) -> list[LocationResult]:
+        started_at = self._clock()
         try:
             async with self._request_lock:
                 await self._wait_for_rate_limit()
@@ -72,9 +78,38 @@ class AmapLocationProvider:
                 )
                 response.raise_for_status()
             payload = response.json()
+        except httpx.HTTPStatusError as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "location_provider_failed",
+                provider=self.name,
+                error_type=type(exc).__name__,
+                status_code=exc.response.status_code,
+                duration_ms=round((self._clock() - started_at) * 1000, 1),
+            )
+            raise LocationProviderError("地址服务暂时不可用") from exc
         except (httpx.HTTPError, ValueError) as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "location_provider_failed",
+                provider=self.name,
+                error_type=type(exc).__name__,
+                duration_ms=round((self._clock() - started_at) * 1000, 1),
+            )
             raise LocationProviderError("地址服务暂时不可用") from exc
         if not isinstance(payload, dict) or payload.get("status") != "1":
+            log_event(
+                logger,
+                logging.WARNING,
+                "location_provider_failed",
+                provider=self.name,
+                error_type="InvalidPayload",
+                provider_status=payload.get("status") if isinstance(payload, dict) else None,
+                infocode=payload.get("infocode") if isinstance(payload, dict) else None,
+                duration_ms=round((self._clock() - started_at) * 1000, 1),
+            )
             raise LocationProviderError("地址服务返回了无效数据")
 
         tips = payload.get("tips")
@@ -327,6 +362,14 @@ async def _load_location_profile(
     except LocationProviderError:
         raise
     except Exception as exc:
+        log_event(
+            logger,
+            logging.ERROR,
+            "location_profile_summarize_failed",
+            exc_info=True,
+            place_id=location.place_id,
+            season=season,
+        )
         raise LocationProviderError("AI 暂时无法总结该地点的地理气象资料") from exc
     sources = "、".join(dict.fromkeys(item.source for item in result.items[:4]))
     return LocationProfile(
@@ -350,9 +393,9 @@ async def _summarize_location_knowledge(
     model: Any | None = None,
 ) -> LocationProfileSummary:
     if model is None:
-        from models.factory import mini_model
+        from models.factory import get_model
 
-        model = mini_model
+        model = get_model("mini_model")
     if model is None:
         raise LocationProviderError("AI 地点资料总结服务未配置")
 

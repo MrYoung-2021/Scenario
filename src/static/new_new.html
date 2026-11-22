@@ -4,74 +4,392 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>军事想定工作区</title>
-  <link rel="stylesheet" href="/static/scenario.css?v=15">
+  <link rel="stylesheet" href="/static/scenario.css?v=19">
+  <link rel="stylesheet" href="/static/knowledge_graph.css?v=3">
+  <link rel="stylesheet" href="/static/knowledge_import.css?v=4">
+  <link rel="prefetch" href="/static/vendor/cytoscape-3.30.4.min.js" as="script">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">S</span><span>想定工作区</span></div>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <div class="brand-text">
+        <span class="brand-title">想定工作区</span>
+        <span class="brand-subtitle">SCENARIO COMMAND</span>
+      </div>
+    </div>
     <nav class="top-tabs" aria-label="主导航">
-      <button class="top-tab active" data-page="workspace">工作区</button>
-      <button class="top-tab" data-page="knowledge">知识库管理</button>
+      <button class="top-tab active" data-page="workspace" type="button">工作区</button>
+      <button class="top-tab" data-page="knowledge" type="button">知识库管理</button>
+      <button class="top-tab" data-page="knowledge-graph" type="button">知识图谱</button>
     </nav>
-    <div class="health" id="health-status"><span class="status-dot"></span>服务在线</div>
+    <div class="health" id="health-status" role="status"><span class="status-dot"></span>服务在线</div>
   </header>
 
   <main id="workspace-page" class="page workspace-page">
     <aside class="project-sidebar">
-      <div class="sidebar-heading"><span>想定项目</span><button id="new-project" class="icon-button" title="新建项目" aria-label="新建项目">+</button></div>
+      <div class="sidebar-heading">
+        <span>想定项目</span>
+        <button id="new-project" class="icon-button" type="button" title="新建项目" aria-label="新建项目">+</button>
+      </div>
+      <div id="project-search-wrap" class="sidebar-search hidden">
+        <input id="project-search" type="search" maxlength="100" placeholder="搜索项目名称…" aria-label="搜索想定项目">
+      </div>
       <div id="project-list" class="project-list"></div>
-      <div id="project-empty" class="empty-sidebar">还没有项目<br><button id="empty-new-project" class="text-button">创建第一个项目</button></div>
+      <div id="project-empty" class="empty-sidebar">
+        <div class="empty-sidebar-icon" aria-hidden="true">◇</div>
+        <div>还没有想定项目</div>
+        <button id="empty-new-project" class="text-button" type="button">创建第一个项目 →</button>
+      </div>
     </aside>
 
     <section class="workspace-main">
       <div id="workspace-empty" class="workspace-empty">
-        <div class="empty-symbol">+</div>
+        <div class="empty-symbol" aria-hidden="true">+</div>
         <h1>创建一个军事想定</h1>
-        <p>从背景、编成、任务到定稿，按步骤完成并随时恢复。</p>
-        <button id="empty-create" class="primary-button">新建想定项目</button>
+        <p>支持自然语言任务概述智能提取，从背景环境、兵力编成、战术任务到完整定稿，按步骤生成、核验并随时恢复。</p>
+        <button id="empty-create" class="primary-button btn-lg" type="button">新建想定项目</button>
       </div>
 
       <div id="scenario-workspace" class="scenario-workspace hidden">
         <div class="workspace-header">
-          <div><div class="eyebrow">当前想定</div><h1 id="scenario-title">未命名想定</h1></div>
-          <button id="delete-current" class="danger-button">删除项目</button>
+          <div class="workspace-title-group">
+            <div class="eyebrow">当前想定项目</div>
+            <div class="workspace-title-row">
+              <h1 id="scenario-title">未命名想定</h1>
+              <span id="scenario-state-pill" class="state-badge">进行中</span>
+            </div>
+          </div>
+          <div class="workspace-header-actions">
+            <button id="delete-current" class="danger-button" type="button">删除项目</button>
+          </div>
         </div>
+
+        <div class="workflow-entry">
+          <button id="open-mission-brief" class="outline-button brief-trigger-button" type="button">
+            <span class="brief-trigger-dot" aria-hidden="true"></span>
+            <span>任务概述与预填</span>
+          </button>
+          <span id="draft-global-status" class="global-draft-pill muted" aria-live="polite"></span>
+        </div>
+
         <div id="stepper" class="stepper" role="tablist" aria-label="想定步骤"></div>
-        <div class="workspace-grid">
+
+        <section id="mission-brief-panel" class="brief-panel hidden" aria-labelledby="mission-brief-title">
+          <div class="step-title-row">
+            <div>
+              <div class="eyebrow">START · 智能引导</div>
+              <h2 id="mission-brief-title">任务概述</h2>
+            </div>
+            <span id="mission-brief-status" class="state-badge">待填写</span>
+          </div>
+          <p class="brief-copy">用一段自然语言描述演训或作战想定背景。系统只提取原文明示且可映射的字段信息并保留原文证据，未提及的必填项将标记为待补充，不会自动编造或直接确认正文。</p>
+          <label class="brief-text-label" for="mission-brief-text">任务描述 <span class="form-hint">（支持 Ctrl + Enter 快速分析）</span></label>
+          <textarea id="mission-brief-text" maxlength="2000" rows="7" placeholder="例如：开展一次冬季山地演训，整体规模为营级及以下，红方为陆军合成营，蓝方编成待定，重点演练山地通道机动防御与电磁对抗。"></textarea>
+          <div class="brief-meta">
+            <span id="mission-brief-counter">0 / 2,000</span>
+            <span id="mission-brief-message" aria-live="polite"></span>
+          </div>
+          <div class="brief-actions">
+            <button id="skip-mission-brief" class="outline-button" type="button">暂不分析，直接填写</button>
+            <button id="analyze-mission-brief" class="primary-button" type="button">分析并预填</button>
+          </div>
+          <div id="mission-brief-result" class="brief-result hidden" aria-live="polite"></div>
+        </section>
+
+        <div id="step-workspace" class="workspace-grid">
           <section class="step-panel">
-            <div class="step-title-row"><div><div class="eyebrow" id="step-kicker">STEP 1</div><h2 id="step-title">背景与环境</h2></div><span id="step-status" class="state-badge">未保存</span></div>
+            <div class="step-title-row">
+              <div>
+                <div class="eyebrow" id="step-kicker">STEP 1</div>
+                <h2 id="step-title">背景与环境</h2>
+              </div>
+              <span id="step-status" class="state-badge">未保存</span>
+            </div>
             <div id="confirmed-context" class="confirmed-context hidden"></div>
             <form id="step-form" class="step-form"></form>
-            <div class="form-actions"><button id="save-input" class="outline-button">保存输入</button><button id="generate-step" class="primary-button">生成草案</button></div>
+            <div class="form-actions">
+              <span id="draft-save-status" class="draft-save-status muted" aria-live="polite"></span>
+              <button id="save-draft" class="outline-button" type="button">保存草稿</button>
+              <button id="save-input" class="outline-button" type="button">保存输入</button>
+              <button id="generate-step" class="primary-button" type="button">生成草案</button>
+            </div>
             <section class="result-section">
-              <div class="result-header"><h3>生成结果</h3><span id="result-version" class="muted"></span></div>
+              <div class="result-header">
+                <div class="result-title-group">
+                  <h3>生成结果</h3>
+                  <span id="result-version" class="version-badge muted"></span>
+                </div>
+                <div class="result-header-actions">
+                  <button id="copy-result" class="outline-button btn-sm hidden" type="button">复制正文</button>
+                </div>
+              </div>
               <div id="result-progress" class="result-progress hidden" aria-live="polite"></div>
-              <div id="result-sources" class="source-list"></div>
-              <div id="result-output" class="result-output"><span class="muted">保存输入后可生成草案。</span></div>
+              <div id="result-output" class="result-output" tabindex="-1"><span class="muted">保存输入后可生成草案。</span></div>
+              <div id="result-sources" class="citation-list hidden"></div>
               <div id="result-error" class="result-error hidden"></div>
-              <div class="result-actions"><button id="revise-step" class="outline-button" disabled>按意见修改</button><button id="confirm-step" class="primary-button" disabled>确认并继续</button></div>
+              <div class="result-actions">
+                <button id="revise-step" class="outline-button" type="button" disabled>按意见修改</button>
+                <button id="confirm-step" class="primary-button" type="button" disabled>确认并继续</button>
+              </div>
             </section>
           </section>
-          <aside class="summary-panel"><div class="summary-heading"><span>已确认摘要</span><span class="muted">只读</span></div><div id="summary-content" class="summary-content"><span class="muted">确认步骤后显示摘要。</span></div></aside>
+          <aside class="summary-panel">
+            <div class="summary-heading">
+              <span>已确认阶段摘要</span>
+              <span class="summary-readonly-tag">只读快照</span>
+            </div>
+            <div id="summary-content" class="summary-content">
+              <span class="muted">确认步骤后在此展示各阶段定稿摘要与引用来源。</span>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
   </main>
 
   <main id="knowledge-page" class="page knowledge-page hidden">
-    <aside class="kb-sidebar"><div class="sidebar-heading"><span>知识集合</span></div><div id="kb-list" class="kb-list"></div></aside>
-    <section class="knowledge-main"><div class="knowledge-toolbar"><div><div class="eyebrow">知识库管理</div><h1 id="knowledge-title">选择知识库</h1></div><div class="toolbar-actions"><span id="kb-count" class="muted"></span><button id="toggle-deduplication" class="outline-button" type="button">相似度检查：开启</button><button id="add-knowledge" class="primary-button">新建知识</button><button id="refresh-kb" class="outline-button">刷新</button></div></div><div id="knowledge-list" class="knowledge-list"><div class="empty-state">选择左侧知识集合查看内容。</div></div></section>
+    <aside class="kb-sidebar">
+      <div class="sidebar-heading"><span>知识集合</span></div>
+      <div id="kb-list" class="kb-list"></div>
+    </aside>
+    <section class="knowledge-main">
+      <div class="knowledge-toolbar">
+        <div>
+          <div class="eyebrow">知识库管理</div>
+          <h1 id="knowledge-title">选择知识库</h1>
+        </div>
+        <div class="toolbar-actions">
+          <input id="kb-search" class="toolbar-search" type="search" maxlength="100" placeholder="搜索知识内容或来源…" aria-label="搜索知识条目">
+          <select id="kb-filter-status" class="toolbar-select" aria-label="审核状态筛选">
+            <option value="all">全部状态</option>
+            <option value="unverified">待审核</option>
+            <option value="verified">已审核</option>
+          </select>
+          <span id="kb-count" class="kb-count-pill muted"></span>
+          <button id="toggle-deduplication" class="outline-button" type="button">相似度检查：开启</button>
+          <button id="add-knowledge" class="primary-button" type="button">新建知识</button>
+          <button id="refresh-kb" class="outline-button" type="button">刷新</button>
+        </div>
+      </div>
+      <div id="knowledge-list" class="knowledge-list">
+        <div class="empty-state">选择左侧知识集合查看内容。</div>
+      </div>
+    </section>
   </main>
 
-  <div id="project-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="project-modal-title"><div class="modal-card"><div class="modal-heading"><h2 id="project-modal-title">新建想定项目</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><label for="project-title">项目名称</label><input id="project-title" maxlength="200" placeholder="例如：山地通道防御想定"><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="create-project" class="primary-button">创建项目</button></div></div></div>
-  <div id="revision-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="revision-modal-title"><div class="modal-card"><div class="modal-heading"><h2 id="revision-modal-title">按意见修改</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><label for="revision-text">修改意见</label><textarea id="revision-text" maxlength="1000" rows="6" placeholder="只描述当前步骤需要调整的内容"></textarea><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="submit-revision" class="primary-button">提交修改</button></div></div></div>
-  <div id="knowledge-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="knowledge-modal-title"><div class="modal-card"><div class="modal-heading"><h2 id="knowledge-modal-title">新建知识</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><label for="knowledge-base-select">目标知识库</label><select id="knowledge-base-select"></select><label for="knowledge-level">知识层级</label><select id="knowledge-level"><option value="general">通用</option><option value="campaign">战役级</option><option value="tactical">战术级</option></select><label for="knowledge-source">来源</label><input id="knowledge-source" maxlength="200" value="manual" placeholder="来源名称"><label for="knowledge-content">知识内容</label><textarea id="knowledge-content" maxlength="5000" rows="8" placeholder="输入可复用的知识内容"></textarea><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="submit-knowledge" class="primary-button">添加知识</button></div></div></div>
-  <div id="delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title"><div class="modal-card"><div class="modal-heading"><h2 id="delete-modal-title">删除想定项目</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><p class="modal-copy">项目、步骤输入和已生成版本将一并删除，此操作不可撤销。</p><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="confirm-delete" class="danger-button">确认删除</button></div></div></div>
-  <div id="knowledge-delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="knowledge-delete-modal-title"><div class="modal-card"><div class="modal-heading"><h2 id="knowledge-delete-modal-title">删除知识条目</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><p class="modal-copy">该知识条目将从知识库中永久删除。</p><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="confirm-knowledge-delete" class="danger-button">确认删除</button></div></div></div>
-  <div id="weapon-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="weapon-modal-title"><div class="modal-card weapon-modal-card"><div class="modal-heading"><h2 id="weapon-modal-title">武器装备</h2><button class="icon-button modal-close" data-close-modal aria-label="关闭">×</button></div><div id="weapon-modal-content" class="weapon-modal-content"></div><div class="modal-actions"><button class="outline-button" data-close-modal>取消</button><button id="confirm-weapon-selection" class="primary-button">确认选择</button></div></div></div>
+  <div id="citation-drawer" class="citation-drawer hidden">
+    <div id="citation-backdrop" class="citation-backdrop"></div>
+    <section class="citation-panel" role="dialog" aria-modal="true" aria-labelledby="citation-drawer-title">
+      <header class="citation-drawer-heading">
+        <h2 id="citation-drawer-title">来源详情</h2>
+        <button id="citation-drawer-close" class="icon-button" type="button" aria-label="关闭来源详情">×</button>
+      </header>
+      <div id="citation-drawer-content" class="citation-drawer-content"></div>
+    </section>
+  </div>
+
+  <div id="project-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <h2 id="project-modal-title">新建想定项目</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <label for="project-title">项目名称</label>
+      <input id="project-title" maxlength="200" placeholder="例如：山地通道防御想定">
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="create-project" class="primary-button" type="button">创建项目</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="revision-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="revision-modal-title">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <h2 id="revision-modal-title">按意见修改</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <label for="revision-text">修改意见 <span class="form-hint">（Ctrl + Enter 提交）</span></label>
+      <textarea id="revision-text" maxlength="1000" rows="6" placeholder="只描述当前步骤需要调整的内容，例如：细化夜间能见度对无人机侦察的影响"></textarea>
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="submit-revision" class="primary-button" type="button">提交修改</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="knowledge-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="knowledge-modal-title">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <h2 id="knowledge-modal-title">新建知识</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <label for="knowledge-base-select">目标知识库</label>
+      <select id="knowledge-base-select"></select>
+      <label for="knowledge-level">知识层级</label>
+      <select id="knowledge-level">
+        <option value="general">通用</option>
+        <option value="campaign">战役级</option>
+        <option value="tactical">战术级</option>
+      </select>
+      <label for="knowledge-source">来源</label>
+      <input id="knowledge-source" maxlength="200" value="manual" placeholder="来源名称">
+      <label for="knowledge-content">知识内容 <span class="form-hint">（最多 5,000 字）</span></label>
+      <textarea id="knowledge-content" maxlength="5000" rows="8" placeholder="输入可复用的军事知识内容"></textarea>
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="submit-knowledge" class="primary-button" type="button">添加知识</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <h2 id="delete-modal-title">删除想定项目</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <p class="modal-copy">项目、步骤草稿、正式输入和已生成版本将一并删除，此操作不可撤销。</p>
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="confirm-delete" class="danger-button" type="button">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="knowledge-delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="knowledge-delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <h2 id="knowledge-delete-modal-title">删除知识条目</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <p class="modal-copy">该知识条目将从知识库中永久删除，此操作不可撤销。</p>
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="confirm-knowledge-delete" class="danger-button" type="button">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="weapon-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="weapon-modal-title">
+    <div class="modal-card weapon-modal-card">
+      <div class="modal-heading">
+        <h2 id="weapon-modal-title">武器装备</h2>
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <div id="weapon-modal-content" class="weapon-modal-content"></div>
+      <div class="modal-actions">
+        <button class="outline-button" type="button" data-close-modal>取消</button>
+        <button id="confirm-weapon-selection" class="primary-button" type="button">确认选择</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="knowledge-graph-page" class="page knowledge-graph-page hidden">
+    <div class="kg-toolbar">
+      <div>
+        <div class="eyebrow">知识检索与可视化</div>
+        <h1>知识图谱</h1>
+      </div>
+      <div class="kg-toolbar-controls">
+        <label for="kg-source">数据源</label>
+        <select id="kg-source"></select>
+        <button id="kg-refresh" class="outline-button" type="button">刷新</button>
+        <button id="ki-open" class="primary-button" type="button">导入资料</button>
+        <button id="ki-history" class="outline-button" type="button">导入记录</button>
+      </div>
+    </div>
+    <section id="ki-panel" class="ki-panel" hidden aria-label="统一库资料导入">
+      <div class="kg-toolbar">
+        <h2>导入到新的统一知识库</h2>
+        <button id="ki-close" class="outline-button" type="button">收起</button>
+      </div>
+      <p id="ki-limits"></p>
+      <p>上传后逐文件指定缺省类别和缺省阵营，点击开始才处理。自动分类结合规则与向量语义，正文向量在建图时复用；向量不可用时降级规则分类。</p>
+      <form id="ki-upload">
+        <input id="ki-files" type="file" multiple accept=".md,.markdown,.pdf,.docx" aria-label="选择资料">
+        <input id="ki-description" maxlength="2000" placeholder="来源说明（可选）" aria-label="来源说明">
+        <button class="primary-button" type="submit">上传</button>
+        <progress id="ki-upload-progress" max="100" value="0" aria-label="上传进度"></progress>
+      </form>
+      <p id="ki-status" role="status"></p>
+      <div id="ki-content"></div>
+    </section>
+    <div class="kg-cards">
+      <div class="kg-card"><span>向量记录总数</span><strong id="kg-total">—</strong></div>
+      <div class="kg-card"><span>文本块向量</span><strong id="kg-chunks">—</strong></div>
+      <div class="kg-card"><span>实体向量</span><strong id="kg-entities">—</strong></div>
+      <div class="kg-card"><span>关系向量</span><strong id="kg-relationships">—</strong></div>
+      <div class="kg-card"><span>图节点总数</span><strong id="kg-nodes">—</strong></div>
+      <div class="kg-card"><span>图关系总数</span><strong id="kg-edges">—</strong></div>
+    </div>
+    <p id="kg-status" class="kg-status" role="status">进入页面后读取当前源，无需模型密钥。</p>
+    <div class="kg-filter">
+      <label for="kg-scopes">仅筛选向量统计</label>
+      <select id="kg-scopes" multiple disabled aria-label="统计分类"></select>
+      <span id="kg-scope-note"></span>
+      <pre id="kg-filtered"></pre>
+    </div>
+    <div id="kg-category-side" class="kg-filter" hidden>
+      <label>类别
+        <select id="kg-category">
+          <option value="">全部类别</option>
+          <option value="environment">环境</option>
+          <option value="formation">编成</option>
+          <option value="weapon">装备</option>
+          <option value="task">任务</option>
+        </select>
+      </label>
+      <label>阵营
+        <select id="kg-side">
+          <option value="all">全部</option>
+          <option value="red">红方</option>
+          <option value="blue">蓝方</option>
+          <option value="shared">通用</option>
+          <option value="unknown">未确定</option>
+        </select>
+      </label>
+      <span>仅筛选文本块；实体、关系和整图显示全库值。</span>
+    </div>
+    <div class="kg-tools">
+      <form id="kg-search-form">
+        <input id="kg-query" maxlength="100" placeholder="搜索全库节点名称" aria-label="节点名称">
+        <button class="outline-button" type="submit">搜索</button>
+      </form>
+      <label for="kg-depth">邻域</label>
+      <select id="kg-depth">
+        <option value="1">1 跳</option>
+        <option value="2">2 跳</option>
+      </select>
+      <button id="kg-fit" class="outline-button" type="button">适应画布</button>
+      <button id="kg-reset" class="outline-button" type="button">重置概览</button>
+    </div>
+    <p id="kg-graph-status" class="kg-status" role="status"></p>
+    <div class="kg-body">
+      <aside class="kg-panel">
+        <h3>节点搜索结果</h3>
+        <div id="kg-results" class="kg-results">搜索当前源的全部节点</div>
+        <button id="kg-more" class="outline-button" type="button" hidden>下一页</button>
+      </aside>
+      <section class="kg-canvas-section">
+        <div id="kg-canvas" class="kg-canvas" aria-label="知识图谱画布"></div>
+        <p id="kg-legend" class="kg-legend"></p>
+      </section>
+      <aside class="kg-panel">
+        <h3>详情</h3>
+        <pre id="kg-detail" class="kg-detail">点击节点或关系查看详情</pre>
+      </aside>
+    </div>
+  </main>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/knowledge_import.js?v=7" defer></script>
+  <script src="/static/knowledge_graph.js?v=2" defer></script>
   <script src="/static/vendor/marked-12.0.2.min.js" defer></script>
   <script src="/static/vendor/dompurify-3.1.6.min.js" defer></script>
-  <script src="/static/scenario.js?v=17" defer></script>
+  <script src="/static/citation.js?v=1" defer></script>
+  <script src="/static/scenario.js?v=21" defer></script>
 </body>
 </html>

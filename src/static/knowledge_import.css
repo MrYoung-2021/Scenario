@@ -1,0 +1,202 @@
+.ki-panel {
+  margin: 16px 0 20px;
+  padding: 24px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #dce4e8);
+  border-left: 4px solid var(--accent, #0f7662);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow);
+}
+
+.ki-panel[hidden],
+#kg-category-side[hidden] {
+  display: none !important;
+}
+
+.ki-panel .kg-toolbar {
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line, #dce4e8);
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 14px;
+}
+
+.ki-panel h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.ki-panel p {
+  color: var(--ink-secondary, #3b4b56);
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+
+.ki-panel form,
+.ki-actions,
+.ki-config {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.ki-document {
+  border: 1px solid var(--line, #dce4e8);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-subtle, #f7faf9);
+  padding: 14px 16px;
+  margin: 10px 0;
+}
+
+.ki-panel h3 {
+  font-size: 15.5px;
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.ki-history-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.ki-history-list button {
+  text-align: left;
+}
+
+.ki-panel select,
+.ki-panel input:not([type="checkbox"]) {
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong, #c4d1d8);
+  border-radius: var(--radius-sm, 6px);
+  background: #fff;
+  font-size: 12.5px;
+  max-width: 100%;
+  outline: 0;
+}
+
+.ki-panel select,
+.ki-panel input:not([type="checkbox"]):not([type="file"]) {
+  min-height: 36px;
+  line-height: 1.4;
+}
+
+.ki-panel input[type="file"] {
+  min-height: 36px;
+  padding: 5px 10px;
+}
+
+.ki-panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  vertical-align: middle;
+  margin-right: 10px;
+}
+
+.ki-panel input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent, #0f7662);
+  flex: 0 0 15px;
+}
+
+#ki-content > button {
+  vertical-align: middle;
+  margin: 4px 8px 4px 0;
+}
+
+.ki-panel form > button:not(.primary-button):not(.outline-button) {
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--line-strong, #c4d1d8);
+  background: #fff;
+  color: var(--ink-secondary, #3b4b56);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ki-panel form > button:not(.primary-button):not(.outline-button):hover:not(:disabled) {
+  border-color: var(--accent, #0f7662);
+  color: var(--accent, #0f7662);
+  background: var(--accent-soft, #e6f4f0);
+}
+
+.ki-panel select:focus,
+.ki-panel input:not([type="checkbox"]):focus {
+  border-color: var(--accent, #0f7662);
+  box-shadow: 0 0 0 3px rgba(15, 118, 98, 0.12);
+}
+
+.ki-panel progress {
+  height: 8px;
+  border-radius: 999px;
+  accent-color: var(--accent, #0f7662);
+}
+
+.ki-panel table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+  background: #fff;
+}
+
+.ki-panel td,
+.ki-panel th {
+  border: 1px solid var(--line, #dce4e8);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ki-panel th {
+  background: var(--surface-subtle, #f7faf9);
+  font-weight: 700;
+}
+
+.ki-panel td:nth-child(4),
+.ki-panel td:nth-child(5) {
+  text-align: center;
+}
+
+.ki-panel td > input[type="checkbox"] {
+  margin-top: 10px;
+  width: 16px;
+  height: 16px;
+}
+
+.ki-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow: auto;
+  background: var(--surface-subtle, #f7faf9);
+  border: 1px solid var(--line, #dce4e8);
+  border-radius: var(--radius-sm, 6px);
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.ki-table-wrap {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.ki-error {
+  color: var(--danger, #b93838) !important;
+  font-weight: 600;
+}

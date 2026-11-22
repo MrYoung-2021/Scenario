@@ -1,14 +1,18 @@
+"""Chroma 知识存储：分类读写、相似度检查和已审核结果检索。"""
+
 import hashlib
-import os
 from datetime import datetime, timezone
+import logging
 from typing import Any
+
 from langchain_chroma import Chroma
-from langchain_community.document_loaders import TextLoader, JSONLoader
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from utils.logger import get_logger
-from models.factory import embed_model
+
+from utils.logger import get_logger, log_event
+from models.factory import get_embeddings
 from utils.config_handler import db_conf, rag_conf
-from utils.path_tools import get_abs_path, get_skills_path
+from utils.path_tools import get_abs_path
 from schemas.retrieval import RetrievedItem
 
 _VALID_CATEGORIES = {
@@ -16,7 +20,7 @@ _VALID_CATEGORIES = {
 }
 
 
-logger = get_logger()
+logger = get_logger(__name__)
 
 class RAG:
     """RAG功能实现，用于存储和检索专业知识"""
@@ -24,13 +28,13 @@ class RAG:
     def __init__(self, collection_name=db_conf["data_collection_name"], persist_directory=get_abs_path(db_conf["directory"]), *, vector_store=None, embeddings=None):
         """初始化RAG
         """
-        logger.info("初始化RAG")
+        log_event(logger, logging.DEBUG, "rag_initialized", collection=collection_name)
+        self.embeddings = embeddings or get_embeddings()
         self.vector_store = vector_store or Chroma(
             collection_name=collection_name,
-            embedding_function=embeddings or embed_model,
+            embedding_function=self.embeddings,
             persist_directory=persist_directory,
         )
-        self.embeddings = embeddings or embed_model
         self.text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000,
             chunk_overlap=200,
@@ -60,16 +64,9 @@ class RAG:
                 pairs = self.vector_store.similarity_search_with_relevance_scores(text, k=1, filter={"category": category})
             except TypeError:
                 pairs = self.vector_store.similarity_search_with_relevance_scores(text, k=1, where={"category": category})
-            if not pairs:
-                return None
-            document, score = pairs[0]
-            score = float(score)
-            if score < threshold:
-                return None
-            metadata = dict(getattr(document, "metadata", {}) or {})
-            return {"score": score, "content": str(getattr(document, "page_content", "")), "k_id": metadata.get("k_id") or metadata.get("id")}
+            return self._similarity_match(pairs, threshold)
         except Exception:
-            logger.warning("相似度去重检查失败", exc_info=True)
+            log_event(logger, logging.WARNING, "knowledge_dedup_check_failed", exc_info=True, category=category)
             return None
 
     async def _find_similar_async(self, text: str, category: str) -> dict[str, Any] | None:
@@ -81,22 +78,32 @@ class RAG:
                 pairs = await self.vector_store.asimilarity_search_with_relevance_scores(text, k=1, filter={"category": category})
             except TypeError:
                 pairs = await self.vector_store.asimilarity_search_with_relevance_scores(text, k=1, where={"category": category})
-            if not pairs:
-                return None
-            document, score = pairs[0]
-            score = float(score)
-            if score < threshold:
-                return None
-            metadata = dict(getattr(document, "metadata", {}) or {})
-            return {"score": score, "content": str(getattr(document, "page_content", "")), "k_id": metadata.get("k_id") or metadata.get("id")}
+            return self._similarity_match(pairs, threshold)
         except Exception:
-            logger.warning("相似度去重检查失败", exc_info=True)
+            log_event(logger, logging.WARNING, "knowledge_dedup_check_failed", exc_info=True, category=category)
             return None
 
-    def add_text(self, text: str, category: str, metadata: dict[str, Any] | None = None):
-        """
-        添加文本到知识库
-        """
+    @staticmethod
+    def _similarity_match(pairs: list[tuple[Document, float]], threshold: float) -> dict[str, Any] | None:
+        if not pairs:
+            return None
+        document, score = pairs[0]
+        if float(score) < threshold:
+            return None
+        metadata = dict(document.metadata or {})
+        return {
+            "score": float(score), "content": document.page_content,
+            "k_id": metadata.get("k_id") or metadata.get("id"),
+        }
+
+    def _prepare_texts(
+        self,
+        text: str,
+        category: str,
+        metadata: dict[str, Any] | None,
+        similar: dict[str, Any] | None,
+    ) -> tuple[list[str], dict[str, Any], list[str]]:
+        """同步和异步写入共用分块、ID 及元数据规则。"""
         if len(text) > db_conf["chunk_size"]:
             knowledge_chunks: list[str] = self.text_splitter.split_text(text)
         else:
@@ -104,7 +111,6 @@ class RAG:
 
         caller_metadata = metadata
         metadata = {"category": category, **(metadata or {})}
-        similar = self._find_similar(text, category)
         if similar:
             metadata.update({"similarity_warning": True, "similarity_score": similar["score"], "similar_content": similar["content"], "similar_k_id": similar.get("k_id") or ""})
         metadata.setdefault("level", "general")
@@ -121,145 +127,21 @@ class RAG:
             caller_metadata.update(metadata)
 
         ids = [self.get_text_id(chunk, category) for chunk in knowledge_chunks]
+        return knowledge_chunks, metadata, ids
 
-        self.vector_store.add_texts(      # 内容就加载到向量库中了
-            # iterable -> list \ tuple
-            knowledge_chunks,
-            metadatas=[metadata for _ in knowledge_chunks],
-            ids=ids
-        )
-
-        logger.info(f"文本{text}已添加到知识库")
-
+    def add_text(self, text: str, category: str, metadata: dict[str, Any] | None = None) -> list[str]:
+        chunks, prepared, ids = self._prepare_texts(text, category, metadata, self._find_similar(text, category))
+        self.vector_store.add_texts(chunks, metadatas=[prepared for _ in chunks], ids=ids)
+        log_event(logger, logging.INFO, "knowledge_added", category=category, characters=len(text), chunks=len(ids))
         return ids
 
-    async def aadd_text(self, text: str, category: str, metadata: dict[str, Any] | None = None):
-        """
-        添加文本到知识库
-        """
-        if len(text) > db_conf["chunk_size"]:
-            knowledge_chunks: list[str] = self.text_splitter.split_text(text)
-        else:
-            knowledge_chunks = [text]
-
-        caller_metadata = metadata
-        metadata = {"category": category, **(metadata or {})}
+    async def aadd_text(self, text: str, category: str, metadata: dict[str, Any] | None = None) -> list[str]:
         similar = await self._find_similar_async(text, category)
-        if similar:
-            metadata.update({"similarity_warning": True, "similarity_score": similar["score"], "similar_content": similar["content"], "similar_k_id": similar.get("k_id") or ""})
-        metadata.setdefault("level", "general")
-        metadata.setdefault("domain", "general")
-        metadata.setdefault("side", "all")
-        metadata.setdefault("scenario_type", "all")
-        metadata.setdefault("source", "manual")
-        metadata.setdefault("source_id", "")
-        metadata.setdefault("verified", False)
-        metadata.setdefault("content_hash", "")
-        metadata.setdefault("created_at", datetime.now(timezone.utc).isoformat())
-        metadata.setdefault("version", 1)
-        if caller_metadata is not None:
-            caller_metadata.update(metadata)
-
-        ids = [self.get_text_id(chunk, category) for chunk in knowledge_chunks]
-    
-        await self.vector_store.aadd_texts(      # 内容就加载到向量库中了
-            # iterable -> list \ tuple
-            knowledge_chunks,
-            metadatas=[metadata for _ in knowledge_chunks],
-            ids=ids
-        )
-
-        logger.info(f"文本{text}已添加到知识库")
-
+        chunks, prepared, ids = self._prepare_texts(text, category, metadata, similar)
+        await self.vector_store.aadd_texts(chunks, metadatas=[prepared for _ in chunks], ids=ids)
+        log_event(logger, logging.INFO, "knowledge_added", category=category, characters=len(text), chunks=len(ids))
         return ids
 
-    def add_document(self, file_path):
-        """添加文档到知识库
-        
-        Args:
-            file_path: 文档路径
-        """
-        try:
-            logger.info(f"添加文档: {file_path}")
-            # 根据文件类型选择加载器
-            if file_path.endswith('.md') or file_path.endswith('.txt'):
-                loader = TextLoader(file_path, encoding='utf-8')
-            elif file_path.endswith('.json'):
-                loader = JSONLoader(
-                    file_path=file_path,
-                    jq_schema='.',
-                    text_content=False
-                )
-            else:
-                logger.warning(f"不支持的文件类型: {file_path}")
-                return
-            
-            # 加载文档
-            documents = loader.load()
-            # 分割文档
-            split_docs = self.text_splitter.split_documents(documents)
-            logger.info(f"文档分割完成，生成{len(split_docs)}个文档块")
-                        
-        except Exception as e:
-            logger.error(f"添加文档失败: {e}", exc_info=True)
-
-
-
-    def add_skill_documents(self, skills_path=get_skills_path("")):
-        """添加Skills目录下的所有文档到知识库
-        
-        Args:
-            skills_path: Skills目录路径
-        """
-        try:
-            logger.info(f"开始添加Skills目录下的文档: {skills_path}")
-            
-            # 遍历Skills目录下的所有文件
-            for root, dirs, files in os.walk(skills_path):
-                if os.path.basename(root) == 'references':
-                    for file in files:
-                        if file.endswith(('.md', '.txt', '.json')):
-                            file_path = os.path.join(root, file)
-                            self.add_document(file_path)
-            
-            logger.info("Skills文档添加完成")
-        except Exception as e:
-            logger.error(f"添加Skills文档失败: {e}", exc_info=True)
-    
-    def query(self, query, k=3):
-        """查询知识库
-        
-        Args:
-            query: 查询文本
-            k: 返回结果数量
-            
-        Returns:
-            相关文档列表
-        """
-        try:
-            logger.info(f"查询知识库: {query[:20]}..., 限制返回{ k }条结果")
-            if not self.vector_store:
-                logger.warning("知识库为空，请先添加文档")
-                return []
-            
-            # 相似度搜索
-            results = self.vector_store.similarity_search(query, k=k)
-
-            # 格式化结果
-            # formatted_results = []
-            # for i, result in enumerate(results):
-            #     formatted_results.append({
-            #         "content": result.page_content,
-            #         "source": result.metadata.get("source", "unknown"),
-            #         "score": 1.0  # 返回分数，待计算
-            #     })
-            
-            logger.info(f"查询完成，返回{len(results)}条结果")
-            # return formatted_results
-            return results
-        except Exception as e:
-            logger.error(f"查询失败: {e}", exc_info=True)
-            return []
 
     async def asearch(
         self,
@@ -314,57 +196,8 @@ class RAG:
         if len(clauses) == 1:
             return clauses[0]
         return {"$and": clauses}
-        
-    async def aquery(self, query, k=3):
-        """查询知识库
-        
-        Args:
-            query: 查询文本
-            k: 返回结果数量
-            
-        Returns:
-            相关文档列表
-        """
-        try:
-            logger.info(f"查询知识库: {query[:20]}..., 限制返回{ k }条结果")
-            if not self.vector_store:
-                logger.warning("知识库为空，请先添加文档")
-                return []
-            
-            # 相似度搜索
-            results = await self.vector_store.asimilarity_search(query, k=k)
-                        
-            # 格式化结果
-            # formatted_results = []
-            # for i, result in enumerate(results):
-            #     formatted_results.append({
-            #         "content": result.page_content,
-            #         "source": result.metadata.get("source", "unknown"),
-            #         "score": 1.0  # 返回分数，待计算
-            #     })
-            
-            logger.info(f"查询完成，返回{len(results)}条结果")
-            # return formatted_results
-            return results
-        except Exception as e:
-            logger.error(f"查询失败: {e}", exc_info=True)
-            return []
-    
-    def get_relevant_knowledge(self, query):
-        """获取与想定类型相关的知识
-        
-        Args:
-            scenario_type: 想定类型（如"陆战"、"海战"等）
-            
-        Returns:
-            相关知识列表
-        """
-        logger.info(f"获取与{query[:20]}...相关的知识")
-        # query = f"{scenario_type}想定生成规则和示例"
-        results = self.query(query, k=3)
-        logger.info(f"获取到{len(results)}条相关知识")
-        return results
-    
+
+
     def get_texts_by_category(self, category: str):
         """
         根据类别获取所有文本，返回字典列表，包含 id、文本。
@@ -397,7 +230,6 @@ class RAG:
             return False
         metadata = dict((results.get("metadatas") or [{}])[0] or {})
         metadata["verified"] = verified
-        from langchain_core.documents import Document
         self.vector_store.update_documents(
             [knowledge_id],
             [Document(page_content=(results.get("documents") or [""])[0], metadata=metadata)],
@@ -416,32 +248,11 @@ class RAG:
             await self.vector_store.adelete(ids=[id])
             after = self.vector_store.get(ids=[id], include=["metadatas"])
             if after.get("ids"):
-                logger.error("删除后条目仍然存在: %s", id)
+                log_event(logger, logging.ERROR, "knowledge_delete_incomplete", knowledge_id=id)
                 return False
 
-        except Exception as e:
-            logger.error(f"删除失败: {e}", exc_info=True)
+        except Exception:
+            log_event(logger, logging.ERROR, "knowledge_delete_failed", exc_info=True, knowledge_id=id)
             return False
         
         return True
-
-    
-
-# 示例用法
-if __name__ == "__main__":
-    rag = RAG()
-    
-    rag.add_text("这是一个测试文本", "environment")
-    rag.add_text("这是一个测试文本", "formation")
-    rag.add_text("这是一个测试文本", "weapon")
-    rag.add_text("这是一个测试文本", "tactics")
-    rag.add_text("这是一个测试文本", "task")
-    rag.add_text("这是一个测试文本", "other")
-
-    print(rag.get_texts_by_category("other"))
-
-    
-
-
-
-

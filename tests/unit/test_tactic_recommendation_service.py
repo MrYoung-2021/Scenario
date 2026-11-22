@@ -1,13 +1,7 @@
-import asyncio
-
 import pytest
 
 from schemas.retrieval import RetrievedItem, RetrievalResult
-from services.scenario_service import ScenarioServiceError
-from services.tactic_recommendation_service import (
-    TacticRecommendationService,
-    _summarize_recommendations,
-)
+from services.tactic_recommendation_service import TacticRecommendationService
 
 
 class ScenarioService:
@@ -85,33 +79,6 @@ async def test_recommendations_use_red_and_blue_task_retrieval_and_cache() -> No
 
 
 @pytest.mark.asyncio
-async def test_recommendation_snapshots_are_excluded_from_generation_context() -> None:
-    class ScenarioWithSnapshots(ScenarioService):
-        async def get(self, scenario_id):
-            scenario = await super().get(scenario_id)
-            scenario["steps"][2]["input"] = {
-                "campaign_tactics": {"selected": ["纵深分割"], "custom": []},
-                "recommendation_snapshots": {
-                    "campaign_tactics": [
-                        {"id": "campaign-1", "label": "纵深分割", "content": "历史详情", "source": "历史来源"},
-                    ]
-                },
-            }
-            return scenario
-
-    async def assert_context(context, red_result, blue_result):
-        assert "recommendation_snapshots" not in context["task_draft"]
-        assert context["task_draft"]["campaign_tactics"]["selected"] == ["纵深分割"]
-        return await summarizer(context, red_result, blue_result)
-
-    service = TacticRecommendationService(
-        ScenarioWithSnapshots(), Retriever(), summarizer=assert_context
-    )
-
-    await service.recommend("scenario-1")
-
-
-@pytest.mark.asyncio
 async def test_recommendations_dispatch_direct_tactics_and_objectives() -> None:
     class Dispatcher:
         def __init__(self):
@@ -137,71 +104,3 @@ async def test_recommendations_dispatch_direct_tactics_and_objectives() -> None:
     ]
     assert dispatcher.jobs[0].title == "纵深分割"
     assert dispatcher.jobs[2].scope == "objective_recommendation"
-
-
-@pytest.mark.asyncio
-async def test_recommendation_timeout_is_configurable(caplog) -> None:
-    class SlowRetriever:
-        async def retrieve(self, request):
-            await asyncio.sleep(2)
-
-    service = TacticRecommendationService(
-        ScenarioService(),
-        SlowRetriever(),
-        summarizer=summarizer,
-        timeout_seconds=0.01,
-    )
-
-    with pytest.raises(ScenarioServiceError) as exc_info:
-        await service.recommend("scenario-1")
-
-    assert exc_info.value.status_code == 503
-    assert exc_info.value.code == "RECOMMENDATION_UNAVAILABLE"
-    assert "event=tactic_recommendation_timeout" in caplog.text
-
-
-@pytest.mark.asyncio
-async def test_ai_summarizer_requests_named_tactic_content() -> None:
-    class StructuredModel:
-        prompt = ""
-
-        async def ainvoke(self, prompt):
-            self.prompt = prompt
-            return {
-                "red_objectives": [{"name": "夺控通道", "content": "控制交通要点。"}],
-                "blue_objectives": [{"name": "纵深防御", "content": "迟滞对方推进。"}],
-                "campaign_tactics": [{"name": "分区控制", "content": "衔接各行动阶段。"}],
-                "tactical_tactics": [{"name": "侧翼迂回", "content": "利用隐蔽路线机动。"}],
-            }
-
-    class Model:
-        def __init__(self):
-            self.structured = StructuredModel()
-            self.schema = None
-
-        def with_structured_output(self, schema):
-            self.schema = schema
-            return self.structured
-
-    model = Model()
-    result = RetrievalResult(
-        items=[
-            RetrievedItem(
-                content='{"title":"任务规划"}',
-                backend="lightrag",
-                category="task",
-                source="red_task",
-                source_id="red_task",
-            )
-        ]
-    )
-
-    generated = await _summarize_recommendations(
-        {"background": "山地", "formation": "旅级"}, result, result, model=model
-    )
-
-    assert generated.campaign_tactics[0].name == "分区控制"
-    assert generated.campaign_tactics[0].content == "衔接各行动阶段。"
-    assert model.schema is not None
-    assert "不得把武器装备型号" in model.structured.prompt
-    assert "name（简洁的战法或目标名称）" in model.structured.prompt

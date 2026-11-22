@@ -31,6 +31,8 @@ const DEFAULT_OPTIONS = {
 };
 let scenarioOptions = {...DEFAULT_OPTIONS};
 let streamBuffer = '';
+let streamSources = [];
+let generationStream = null;
 let markdownTimer = null;
 
 const ERROR_MESSAGES = {
@@ -39,22 +41,53 @@ const ERROR_MESSAGES = {
   STEP_INPUT_REQUIRED: '请先保存当前步骤输入',
   GENERATION_IN_PROGRESS: '当前步骤正在生成，请稍候',
   GENERATION_FAILED: '生成失败，请稍后重试',
+  INVALID_MISSION_BRIEF: '任务概述需为 1 至 2,000 个字符',
+  BRIEF_VERSION_CONFLICT: '任务概述版本已变化，请刷新后重试',
+  DRAFT_VERSION_CONFLICT: '草稿版本已变化，请刷新后重试',
+  REQUEST_ID_CONFLICT: '请求标识已用于不同操作，请重试',
+  ANALYSIS_ALREADY_APPLIED: '该分析结果已经应用，请重新分析后再修改',
+  INVALID_DRAFT_INPUT: '草稿内容不符合字段要求',
+  UNCOMMITTED_DRAFT: '存在未正式保存的步骤草稿',
+  ANALYSIS_IN_PROGRESS: '任务概述仍在分析中，请稍候',
+  BRIEF_ANALYSIS_FAILED: '任务概述分析结果无效，请重试',
+  BRIEF_ANALYSIS_UNAVAILABLE: '任务概述分析模型暂不可用，可直接填写',
+  BRIEF_ANALYSIS_TIMEOUT: '任务概述分析超时，请重试',
   VERSION_CONFLICT: '内容版本已变化，请刷新后重试',
   LOCATION_SERVICE_UNAVAILABLE: '地点服务暂时不可用',
   LOCATION_PROFILE_UNAVAILABLE: '典型地理气象资料暂时不可用，可继续手动设置气象',
 };
-const SOURCE_NAMES = {
-  standard: '标准知识库', lightrag: 'LightRAG', environment: '环境知识',
-  tactics_campaign: '战役战法', tactics_tactical: '战术战法', task: '任务知识',
-  formation: '编成知识', weapon: '装备知识', expert: '专家知识', feedback: '反馈知识',
+const FIELD_LABELS = {
+  'background.location_mode': '地点模式', 'background.location_query': '地点搜索词',
+  'background.location': '已选地点', 'background.terrain_types': '地理类型',
+  'background.custom_terrain_types': '自定义地理类型', 'background.season': '季节',
+  'background.weather_mode': '气象模式', 'background.weather': '气象条件',
+  'background.weather.temperature': '温度范围', 'background.weather.precipitation': '降水',
+  'background.weather.wind': '风况', 'background.weather.visibility': '能见度',
+  'background.weather.special': '特殊天气', 'background.time_condition': '时间条件',
+  'background.operation_context': '行动背景', 'background.custom_requirements': '背景其他要求',
+  'formation.scenario_scale': '想定规模', 'formation.red.branches': '红方军兵种',
+  'formation.red.echelon': '红方层级', 'formation.blue.branches': '蓝方军兵种',
+  'formation.blue.echelon': '蓝方层级', 'task.red_objective': '红方目标',
+  'task.red_objective.custom': '红方自定义目标', 'task.blue_objective': '蓝方目标',
+  'task.blue_objective.custom': '蓝方自定义目标', 'task.tactics': '战役或战术战法',
+  'task.trigger_conditions': '触发条件', 'task.termination_conditions': '终止条件',
+  'task.coordination_focus': '协同重点', 'task.constraints': '限制条件',
 };
 
 const App = {
   scenarios: [],
   current: null,
   step: 'background',
+  view: 'steps',
   generating: false,
   page: 'workspace',
+  missionBrief: null,
+  briefAnalysis: null,
+  briefApplyRequestId: null,
+  briefBusy: false,
+  drafts: {},
+  draftRuntime: {},
+  scenarioRequestId: 0,
   locationSearch: {
     query: '',
     selected: null,
@@ -67,17 +100,23 @@ const App = {
     controller: null,
     requestId: 0,
   },
-  recommendations: {state: 'idle', data: null, scenarioId: null, message: ''},
+  recommendations: {state: 'idle', data: null, scenarioId: null, message: '', requestId: 0},
   weaponModal: {side: null},
+  projectFilter: '',
+  healthTimer: null,
 
   async init() {
     this.bind();
     await Promise.all([this.checkHealth(), this.loadOptions()]);
     await this.loadScenarios();
     await KnowledgeApp.init();
+    if (!this.healthTimer && typeof setInterval === 'function') {
+      this.healthTimer = setInterval(() => this.checkHealth(), 30000);
+    }
   },
 
   bind() {
+    CitationUI.init();
     document.querySelectorAll('.top-tab').forEach((button) => {
       button.addEventListener('click', () => this.switchPage(button.dataset.page));
     });
@@ -87,15 +126,40 @@ const App = {
     document.getElementById('create-project').addEventListener('click', () => this.createScenario());
     document.getElementById('delete-current').addEventListener('click', () => this.openModal('delete-modal'));
     document.getElementById('confirm-delete').addEventListener('click', () => this.deleteCurrent());
+    document.getElementById('open-mission-brief').addEventListener('click', () => this.openMissionBrief());
+    document.getElementById('mission-brief-text').addEventListener('input', () => {
+      updateMissionBriefCounter();
+      updateSkipMissionBriefLabel();
+    });
+    document.getElementById('mission-brief-text').addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        this.analyzeMissionBrief();
+      }
+    });
+    document.getElementById('analyze-mission-brief').addEventListener('click', () => this.analyzeMissionBrief());
+    document.getElementById('skip-mission-brief').addEventListener('click', () => this.skipMissionBrief());
+    document.getElementById('save-draft').addEventListener('click', () => this.saveDraft(this.step, true));
     document.getElementById('save-input').addEventListener('click', () => this.saveInput());
     document.getElementById('generate-step').addEventListener('click', () => this.generate('generate'));
     document.getElementById('confirm-step').addEventListener('click', () => this.confirm());
     document.getElementById('revise-step').addEventListener('click', () => this.openModal('revision-modal'));
     document.getElementById('submit-revision').addEventListener('click', () => this.submitRevision());
+    document.getElementById('revision-text').addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        this.submitRevision();
+      }
+    });
     document.getElementById('confirm-weapon-selection').addEventListener('click', confirmWeaponSelection);
     document.getElementById('project-title').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') this.createScenario();
     });
+    document.getElementById('project-search')?.addEventListener('input', (event) => {
+      this.projectFilter = event.target.value.trim().toLowerCase();
+      renderProjectList(this.scenarios, this.current?.id);
+    });
+    document.getElementById('copy-result')?.addEventListener('click', copyResultToClipboard);
     document.querySelectorAll('[data-close-modal]').forEach((button) => {
       button.addEventListener('click', () => button.closest('.modal').classList.add('hidden'));
     });
@@ -104,14 +168,26 @@ const App = {
         if (event.target === modal) modal.classList.add('hidden');
       });
     });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const drawer = document.getElementById('citation-drawer');
+      if (drawer && !drawer.classList.contains('hidden')) return;
+      const openModals = [...document.querySelectorAll('.modal:not(.hidden)')];
+      if (openModals.length) {
+        event.preventDefault();
+        openModals[openModals.length - 1].classList.add('hidden');
+      }
+    });
   },
 
   async checkHealth() {
+    const status = document.getElementById('health-status');
     try {
       const response = await fetch(`${API}/api/health`);
       if (!response.ok) throw new Error();
+      if (status) status.innerHTML = '<span class="status-dot"></span>服务在线';
     } catch {
-      document.getElementById('health-status').innerHTML = '<span class="status-dot offline"></span>服务不可用';
+      if (status) status.innerHTML = '<span class="status-dot offline"></span>服务不可用';
     }
   },
 
@@ -150,30 +226,54 @@ const App = {
   },
 
   async selectScenario(id) {
+    if (this.current && this.current.id !== id && !(await this.flushDraft(this.step, {notify: false}))) {
+      toast('当前草稿尚未保存，请重试后再切换项目', 'error');
+      return;
+    }
+    const requestId = ++this.scenarioRequestId;
+    CitationUI.close();
     try {
       const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(id)}`);
       if (!response.ok) throw new Error();
-      this.current = await response.json();
+      const current = await response.json();
+      if (requestId !== this.scenarioRequestId) return;
+      this.current = current;
     } catch {
+      if (requestId !== this.scenarioRequestId) return;
       toast('项目读取失败', 'error');
       return;
     }
+    this.missionBrief = this.current.mission_brief;
+    this.briefAnalysis = null;
+    this.briefApplyRequestId = null;
+    this.drafts = this.current.input_drafts || {};
+    this.recommendations = {state: 'idle', data: null, scenarioId: id, message: '', requestId: this.recommendations.requestId + 1};
+    this.resetDraftRuntime();
     renderProjectList(this.scenarios, id);
     showScenarioWorkspace();
     const available = this.current.steps
       .filter((item) => item.status !== 'empty' || Object.keys(item.input || {}).length)
       .map((item) => item.step_type);
     if (!available.includes(this.step)) this.step = this.current.current_step || 'background';
+    this.view = this.missionBrief
+      && this.missionBrief.status === 'editing'
+      && !this.missionBrief.last_applied_analysis_id
+      ? 'brief'
+      : 'steps';
     renderWorkspace();
   },
 
   switchPage(page) {
+    CitationUI.close();
     this.page = page;
     document.querySelectorAll('.top-tab').forEach((button) => {
       button.classList.toggle('active', button.dataset.page === page);
     });
     document.getElementById('workspace-page').classList.toggle('hidden', page !== 'workspace');
     document.getElementById('knowledge-page').classList.toggle('hidden', page !== 'knowledge');
+    document.getElementById('knowledge-graph-page').classList.toggle('hidden', page !== 'knowledge-graph');
+    if (page === 'knowledge-graph') KnowledgeGraphApp.show();
+    else KnowledgeGraphApp.hide();
     if (page === 'knowledge') KnowledgeApp.loadBases();
   },
 
@@ -190,26 +290,33 @@ const App = {
       toast('请输入项目名称', 'error');
       return;
     }
+    const button = document.getElementById('create-project');
+    if (button) button.disabled = true;
     try {
       const response = await fetch(`${API}/api/scenarios`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({title}),
+        body: JSON.stringify({title, start_with_brief: true}),
       });
       if (!response.ok) throw new Error();
       const scenario = await response.json();
       document.getElementById('project-modal').classList.add('hidden');
       document.getElementById('project-title').value = '';
       this.step = 'background';
+      this.view = 'brief';
       await this.loadScenarios(scenario.id);
       toast('项目已创建', 'success');
     } catch {
       toast('项目创建失败', 'error');
+    } finally {
+      if (button) button.disabled = false;
     }
   },
 
   async deleteCurrent() {
     if (!this.current) return;
+    const button = document.getElementById('confirm-delete');
+    if (button) button.disabled = true;
     try {
       const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(this.current.id)}`, {method: 'DELETE'});
       if (!response.ok) throw new Error();
@@ -219,22 +326,328 @@ const App = {
       toast('项目已删除', 'success');
     } catch {
       toast('项目删除失败', 'error');
+    } finally {
+      if (button) button.disabled = false;
     }
+  },
+
+  resetDraftRuntime() {
+    Object.values(this.draftRuntime).forEach((state) => {
+      if (state.timer) clearTimeout(state.timer);
+    });
+    this.draftRuntime = Object.fromEntries(STEP_ORDER.slice(0, 3).map((step) => [step, {
+      timer: null,
+      chain: Promise.resolve(true),
+      changed: false,
+      saving: false,
+      status: '',
+    }]));
+  },
+
+  async openMissionBrief() {
+    if (!this.current || this.generating) return;
+    if (this.view === 'brief') {
+      this.view = 'steps';
+      renderWorkspace();
+      return;
+    }
+    if (!(await this.flushDraft(this.step))) return;
+    this.view = 'brief';
+    renderWorkspace();
+    await this.loadMissionBriefState();
+  },
+
+  async loadMissionBriefState() {
+    if (!this.current) return;
+    const scenarioId = this.current.id;
+    try {
+      const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(scenarioId)}/mission-brief`);
+      const body = await response.json();
+      if (!response.ok) throw new Error(localizedError(body, '任务概述读取失败'));
+      if (this.current?.id !== scenarioId) return;
+      this.missionBrief = body.mission_brief;
+      this.drafts = body.drafts || this.drafts;
+      this.current.input_drafts = this.drafts;
+      const successfulRecord = body.latest_successful_analysis;
+      const successful = successfulRecord?.brief_revision === body.mission_brief?.revision
+        ? successfulRecord.result
+        : null;
+      this.briefAnalysis = successful ? {...successful, preview: body.preview, auto_apply_allowed: false} : null;
+      renderWorkspace();
+      if (body.latest_analysis?.status === 'running') showBriefMessage('任务概述仍在分析中，可稍后刷新查看结果。');
+      else if (body.latest_analysis?.status === 'failed') showBriefMessage(ERROR_MESSAGES[body.latest_analysis.error_code] || body.latest_analysis.error_message || '上次分析失败，请重试。', true);
+    } catch (error) {
+      if (this.current?.id === scenarioId) showBriefMessage(error.message, true);
+    }
+  },
+
+  async saveMissionBrief(status, textOverride = null) {
+    if (!this.current) return null;
+    const field = document.getElementById('mission-brief-text');
+    const text = String(textOverride ?? field?.value ?? '').trim();
+    if (status === 'editing' && !text) {
+      showBriefMessage('请输入任务概述', true);
+      field?.focus();
+      return null;
+    }
+    if (text.length > 2000) {
+      showBriefMessage('任务概述不能超过 2,000 个字符', true);
+      return null;
+    }
+    const current = this.missionBrief;
+    if (current && current.text === text && current.status === status) return current;
+    const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(this.current.id)}/mission-brief`, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text, base_revision: current?.revision || 0, status}),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(localizedError(body, '任务概述保存失败'));
+    this.missionBrief = body;
+    this.current.mission_brief = body;
+    return body;
+  },
+
+  async analyzeMissionBrief() {
+    if (!this.current || this.briefBusy) return;
+    const scenarioId = this.current.id;
+    const briefText = document.getElementById('mission-brief-text')?.value || '';
+    this.briefBusy = true;
+    this.briefAnalysis = null;
+    renderMissionBrief();
+    try {
+      const brief = await this.saveMissionBrief('editing', briefText);
+      if (!brief) return;
+      showBriefMessage('正在分析任务概述并核对字段…');
+      const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(scenarioId)}/mission-brief/analyze`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          request_id: requestId('brief-analysis'),
+          brief_revision: brief.revision,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(localizedError(body, '任务概述分析失败'));
+      if (this.current?.id !== scenarioId) return;
+      this.briefAnalysis = body;
+      this.briefApplyRequestId = requestId('brief-apply');
+      if (body.auto_apply_allowed) {
+        await this.applyMissionBrief(true);
+      } else {
+        showBriefMessage('分析完成，请核对差异后应用预填变更。');
+      }
+    } catch (error) {
+      if (this.current?.id === scenarioId) showBriefMessage(error.message, true);
+    } finally {
+      this.briefBusy = false;
+      if (this.current?.id === scenarioId) renderMissionBrief();
+    }
+  },
+
+  async applyMissionBrief(autoApply = false) {
+    if (!this.current || !this.briefAnalysis) return false;
+    const scenarioId = this.current.id;
+    const analysis = this.briefAnalysis;
+    const overridePaths = autoApply ? [] : [...document.querySelectorAll('[data-brief-override]:checked')].map((item) => item.dataset.briefOverride);
+    const baseDraftRevisions = Object.fromEntries(STEP_ORDER.slice(0, 3).map((step) => [step, this.drafts[step]?.revision || 0]));
+    this.briefBusy = true;
+    renderMissionBrief();
+    try {
+      const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(scenarioId)}/mission-brief/apply`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          analysis_id: analysis.analysis_id,
+          brief_revision: analysis.brief_revision,
+          base_draft_revisions: baseDraftRevisions,
+          request_id: this.briefApplyRequestId || (this.briefApplyRequestId = requestId('brief-apply')),
+          override_paths: overridePaths,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(localizedError(body, '预填应用失败'));
+      if (this.current?.id !== scenarioId) return false;
+      this.drafts = body.drafts || this.drafts;
+      this.current.input_drafts = this.drafts;
+      this.missionBrief = {
+        ...(this.missionBrief || {}),
+        status: 'applied',
+        last_applied_analysis_id: analysis.analysis_id,
+      };
+      this.current.mission_brief = this.missionBrief;
+      this.resetDraftRuntime();
+      this.briefAnalysis = {...analysis, appliedResult: body};
+      toast(`已预填 ${body.prefilled_count} 项，请继续补充缺失内容`, 'success');
+      if (autoApply) {
+        this.view = 'steps';
+        this.step = 'background';
+        renderWorkspace();
+        scrollWorkspaceToTop();
+      } else {
+        renderMissionBrief();
+      }
+      return true;
+    } catch (error) {
+      if (this.current?.id === scenarioId) showBriefMessage(error.message, true);
+      return false;
+    } finally {
+      this.briefBusy = false;
+      if (this.current?.id === scenarioId && this.view === 'brief') renderMissionBrief();
+    }
+  },
+
+  async skipMissionBrief() {
+    if (!this.current || this.briefBusy) return;
+    const briefText = document.getElementById('mission-brief-text')?.value || '';
+    if (
+      this.missionBrief?.status === 'applied'
+      && (this.missionBrief?.text || '') === briefText.trim()
+    ) {
+      this.view = 'steps';
+      renderWorkspace();
+      return;
+    }
+    this.briefBusy = true;
+    renderMissionBrief();
+    try {
+      await this.saveMissionBrief('skipped', briefText);
+      this.view = 'steps';
+      this.step = 'background';
+      renderWorkspace();
+      toast('已跳过分析，可随时返回任务概述', 'success');
+    } catch (error) {
+      showBriefMessage(error.message, true);
+    } finally {
+      this.briefBusy = false;
+      if (this.view === 'brief') renderMissionBrief();
+    }
+  },
+
+  captureDraft(step = this.step) {
+    if (!this.current || this.view !== 'steps' || step === 'final' || step !== this.step) return;
+    const data = readDraftForm(step);
+    if (!data) return;
+    const auxiliary = {};
+    if (step === 'background') {
+      const query = data.location_query;
+      delete data.location_query;
+      if (query) auxiliary.location_query = query;
+    }
+    const current = this.drafts[step] || {revision: 0, field_sources: {}, user_touched_paths: []};
+    this.drafts[step] = {...current, input: data, auxiliary};
+    this.current.input_drafts = this.drafts;
+  },
+
+  markDraftTouched(path) {
+    if (!this.current || this.view !== 'steps' || this.step === 'final') return;
+    this.captureDraft(this.step);
+    const draft = this.drafts[this.step];
+    draft.user_touched_paths = uniqueValues([...(draft.user_touched_paths || []), path]);
+    draft.dirty = true;
+    const runtime = this.draftRuntime[this.step];
+    if (!runtime) return;
+    runtime.changed = true;
+    runtime.status = '正在保存草稿…';
+    if (runtime.timer) clearTimeout(runtime.timer);
+    runtime.timer = setTimeout(() => this.saveDraft(this.step), 500);
+    renderDraftSaveStatus();
+    syncStepDraftUI();
+  },
+
+  async saveDraft(step = this.step, manual = false) {
+    if (!this.current || step === 'final') return true;
+    if (step === this.step) this.captureDraft(step);
+    const runtime = this.draftRuntime[step];
+    if (!runtime) return true;
+    if (runtime.timer) clearTimeout(runtime.timer);
+    runtime.timer = null;
+    if (!runtime.changed && !manual) return true;
+    const scenarioId = this.current.id;
+    runtime.chain = runtime.chain.catch(() => false).then(async () => {
+      if (this.current?.id !== scenarioId) return false;
+      const currentDraft = this.drafts[step];
+      const payloadInput = draftInputForApi(step, currentDraft);
+      const signature = JSON.stringify(payloadInput);
+      const baseRevision = currentDraft?.revision || 0;
+      const touchedPaths = [...(currentDraft?.user_touched_paths || [])];
+      runtime.changed = false;
+      runtime.saving = true;
+      runtime.status = '正在保存草稿…';
+      renderDraftSaveStatus();
+      try {
+        const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(scenarioId)}/steps/${step}/draft`, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({input: payloadInput, base_revision: baseRevision, touched_paths: touchedPaths}),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(localizedError(body, '草稿保存失败'));
+        if (this.current?.id !== scenarioId) return false;
+        const latest = this.drafts[step];
+        if (JSON.stringify(draftInputForApi(step, latest)) === signature) {
+          this.drafts[step] = body;
+        } else {
+          this.drafts[step] = {
+            ...latest,
+            revision: body.revision,
+            field_sources: body.field_sources,
+            base_input_hash: body.base_input_hash,
+          };
+          runtime.changed = true;
+          runtime.timer = setTimeout(() => this.saveDraft(step), 0);
+        }
+        this.current.input_drafts = this.drafts;
+        runtime.status = '草稿已保存';
+        if (manual) toast('草稿已保存', 'success');
+        return true;
+      } catch (error) {
+        runtime.changed = true;
+        runtime.status = `草稿未保存：${error.message}`;
+        if (manual) toast(error.message, 'error');
+        return false;
+      } finally {
+        runtime.saving = false;
+        renderDraftSaveStatus();
+        if (this.current?.id === scenarioId) syncStepDraftUI();
+      }
+    });
+    return runtime.chain;
+  },
+
+  async flushDraft(step = this.step, {notify = true} = {}) {
+    if (!this.current || step === 'final') return true;
+    const runtime = this.draftRuntime[step];
+    if (!runtime) return true;
+    if (runtime.timer) {
+      clearTimeout(runtime.timer);
+      runtime.timer = null;
+    }
+    if (step === this.step) this.captureDraft(step);
+    const ok = await (runtime.changed ? this.saveDraft(step) : runtime.chain);
+    if (!ok && notify) {
+      toast(runtime.status || '当前草稿尚未保存，请稍后重试', 'error');
+    }
+    return ok;
   },
 
   async saveInput({silent = false} = {}) {
     if (!this.current || this.step === 'final') return false;
+    if (!(await this.flushDraft(this.step))) return false;
     const data = readForm(this.step);
     if (!data) return false;
     try {
       const response = await fetch(`${API}/api/scenarios/${this.current.id}/steps/${this.step}/input`, {
         method: 'PUT',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({input: data}),
+        body: JSON.stringify({input: data, draft_revision: this.drafts[this.step]?.revision || 0}),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(localizedError(body, '保存失败'));
       this.current = body;
+      this.missionBrief = body.mission_brief;
+      this.drafts = body.input_drafts || {};
+      this.resetDraftRuntime();
       renderWorkspace();
       if (!silent) toast('输入已保存', 'success');
       return true;
@@ -248,6 +661,7 @@ const App = {
     if (!this.current || this.generating) return;
     const stepBefore = this.step;
     if (stepBefore !== 'final' && !(await this.saveInput({silent: true}))) return;
+    const scenarioId = this.current.id;
     const record = this.current.steps.find((item) => item.step_type === stepBefore) || {};
     if (mode === 'generate' && record.current_version) mode = 'regenerate';
     const payload = {
@@ -258,10 +672,22 @@ const App = {
     this.generating = true;
     renderWorkspace();
     clearResult();
+    generationStream = {scenarioId, step: stepBefore, text: '', sources: [], version: null, done: false};
+    const refreshScenario = async () => {
+      const refreshed = await fetch(`${API}/api/scenarios/${scenarioId}`);
+      if (refreshed.ok) {
+        const updated = await refreshed.json();
+        if (this.current?.id === scenarioId) {
+          this.current = updated;
+          this.missionBrief = updated.mission_brief;
+          this.drafts = updated.input_drafts || this.drafts;
+        }
+      }
+    };
     try {
       const url = stepBefore === 'final'
-        ? `${API}/api/scenarios/${this.current.id}/finalize`
-        : `${API}/api/scenarios/${this.current.id}/steps/${stepBefore}/generate`;
+        ? `${API}/api/scenarios/${scenarioId}/finalize`
+        : `${API}/api/scenarios/${scenarioId}/steps/${stepBefore}/generate`;
       const response = await fetch(url, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -272,20 +698,30 @@ const App = {
         throw new Error(localizedError(body, '生成前置校验失败'));
       }
       await consumeNdjson(response, handleEvent);
-      const refreshed = await fetch(`${API}/api/scenarios/${this.current.id}`);
-      if (refreshed.ok) this.current = await refreshed.json();
+      await refreshScenario();
     } catch (error) {
-      showResultError(error.message);
+      if (this.current?.id === scenarioId && this.step === stepBefore) showResultError(error.message);
       toast('生成未完成，已有结果已保留', 'error');
-      const refreshed = await fetch(`${API}/api/scenarios/${this.current.id}`);
-      if (refreshed.ok) this.current = await refreshed.json();
+      await refreshScenario();
     } finally {
+      generationStream = null;
       this.generating = false;
-      renderWorkspace();
+      if (this.current?.id === scenarioId) {
+        renderWorkspace();
+      } else if (this.current) {
+        renderStepper();
+        const briefButton = document.getElementById('open-mission-brief');
+        if (briefButton) briefButton.disabled = false;
+      }
     }
   },
 
   async confirm() {
+    if (!(await this.flushDraft(this.step))) return;
+    if (this.drafts[this.step]?.dirty) {
+      toast('请先正式保存当前草稿，再确认生成结果', 'error');
+      return;
+    }
     const record = this.current?.steps.find((item) => item.step_type === this.step);
     if (!record?.current_version) return;
     try {
@@ -297,6 +733,13 @@ const App = {
       const body = await response.json();
       if (!response.ok) throw new Error(localizedError(body, '确认失败'));
       this.current = body;
+      this.missionBrief = body.mission_brief;
+      this.drafts = body.input_drafts || this.drafts;
+      const idx = this.scenarios.findIndex((item) => item.id === body.id);
+      if (idx !== -1) {
+        this.scenarios[idx] = {...this.scenarios[idx], status: body.status, current_step: body.current_step};
+        renderProjectList(this.scenarios, body.id);
+      }
       if (this.step !== 'final') this.step = STEP_ORDER[STEP_ORDER.indexOf(this.step) + 1];
       renderWorkspace();
       scrollWorkspaceToTop();
@@ -327,24 +770,99 @@ const App = {
     if (!ready) return;
     const state = this.recommendations;
     if (!force && state.scenarioId === this.current.id && ['loading', 'loaded'].includes(state.state)) return;
+    this.captureDraft('task');
+    const scenarioId = this.current.id;
+    const contextKey = recommendationContextKey(this.current);
+    const requestId = state.requestId + 1;
+    state.requestId = requestId;
     state.state = 'loading';
-    state.scenarioId = this.current.id;
+    state.scenarioId = scenarioId;
     state.message = '';
-    renderForm();
+    renderFormPreservingTransientInput();
     try {
       const response = await fetch(`${API}/api/scenarios/${encodeURIComponent(this.current.id)}/tactic-recommendations`, {method: 'POST'});
       const body = await response.json();
       if (!response.ok) throw new Error(localizedError(body));
+      if (this.current?.id !== scenarioId || state.requestId !== requestId) return;
+      if (recommendationContextKey(this.current) !== contextKey) {
+        state.data = null;
+        state.state = 'failed';
+        state.message = '已确认的上游输入发生变化，请重新生成推荐';
+        if (this.view === 'steps' && this.step === 'task') {
+          this.captureDraft('task');
+          renderFormPreservingTransientInput();
+        }
+        return;
+      }
       state.data = body;
       state.state = 'loaded';
     } catch (error) {
+      if (this.current?.id !== scenarioId || state.requestId !== requestId) return;
       state.data = null;
       state.state = 'failed';
       state.message = error.message || '推荐加载失败';
     }
-    renderForm();
+    if (this.view === 'steps' && this.step === 'task') {
+      this.captureDraft('task');
+      renderFormPreservingTransientInput();
+    }
   },
 };
+
+function renderFormPreservingTransientInput() {
+  const form = document.getElementById('step-form');
+  const pendingCustomInputs = {};
+  let activeSelector = null;
+  let selection = null;
+  if (form) {
+    form.querySelectorAll('.custom-list-control').forEach((control) => {
+      const input = control.querySelector('.custom-add-input');
+      if (input?.value) pendingCustomInputs[control.dataset.name] = input.value;
+    });
+    const active = document.activeElement;
+    if (active && form.contains(active)) {
+      if (active.name) activeSelector = `[name="${CSS.escape(active.name)}"]`;
+      else if (active.classList?.contains('custom-add-input')) {
+        const name = active.closest('.custom-list-control')?.dataset.name;
+        if (name) activeSelector = `.custom-list-control[data-name="${CSS.escape(name)}"] .custom-add-input`;
+      }
+      if (typeof active.selectionStart === 'number') {
+        selection = [active.selectionStart, active.selectionEnd];
+      }
+    }
+  }
+  renderForm();
+  const updatedForm = document.getElementById('step-form');
+  if (!updatedForm) return;
+  Object.entries(pendingCustomInputs).forEach(([name, value]) => {
+    const input = updatedForm.querySelector(`.custom-list-control[data-name="${CSS.escape(name)}"] .custom-add-input`);
+    if (input) input.value = value;
+  });
+  if (activeSelector) {
+    const target = updatedForm.querySelector(activeSelector);
+    if (target) {
+      target.focus();
+      if (selection && typeof target.setSelectionRange === 'function') {
+        try { target.setSelectionRange(selection[0], selection[1]); } catch {}
+      }
+    }
+  }
+}
+
+function recommendationContextKey(scenario) {
+  const steps = Object.fromEntries((scenario?.steps || []).map((item) => [item.step_type, item]));
+  return JSON.stringify(['background', 'formation', 'task'].map((step) => {
+    const item = steps[step] || {};
+    return {
+      step,
+      status: item.status || null,
+      current_version: item.current_version || null,
+      confirmed_version: item.confirmed_version || null,
+      updated_at: item.updated_at || null,
+      input: item.input || {},
+    };
+  }));
+}
 
 function scrollWorkspaceToTop() {
   window.scrollTo({top: 0, left: 0, behavior: 'auto'});
@@ -364,8 +882,18 @@ function showScenarioWorkspace() {
 
 function renderProjectList(items, activeId) {
   const list = document.getElementById('project-list');
-  list.innerHTML = items.map((scenario) => `
-    <button class="project-item ${scenario.id === activeId ? 'active' : ''}" data-id="${escapeAttr(scenario.id)}">
+  const searchWrap = document.getElementById('project-search-wrap');
+  if (searchWrap) searchWrap.classList.toggle('hidden', items.length < 2);
+  const query = (App.projectFilter || '').trim();
+  const filtered = query
+    ? items.filter((scenario) => String(scenario.title || '').toLowerCase().includes(query))
+    : items;
+  if (items.length > 0 && filtered.length === 0) {
+    list.innerHTML = '<div class="muted" style="padding:12px 8px;text-align:center;">未匹配到想定项目</div>';
+    return;
+  }
+  list.innerHTML = filtered.map((scenario) => `
+    <button class="project-item ${scenario.id === activeId ? 'active' : ''} ${scenario.status === 'finalized' ? 'is-finalized' : ''}" data-id="${escapeAttr(scenario.id)}">
       <span class="project-item-title">${escapeHtml(scenario.title)}</span>
       <span class="project-item-state">${escapeHtml(SCENARIO_STATUS_NAMES[scenario.status] || '进行中')}</span>
     </button>`).join('');
@@ -376,8 +904,25 @@ function renderProjectList(items, activeId) {
 
 function renderWorkspace() {
   if (!App.current) return;
+  CitationUI.close();
   document.getElementById('scenario-title').textContent = App.current.title;
+  const statePill = document.getElementById('scenario-state-pill');
+  if (statePill) {
+    statePill.textContent = SCENARIO_STATUS_NAMES[App.current.status] || '进行中';
+    statePill.className = `state-badge ${App.current.status === 'finalized' ? 'finalized' : ''}`;
+  }
+  const briefView = App.view === 'brief';
+  document.getElementById('mission-brief-panel').classList.toggle('hidden', !briefView);
+  document.getElementById('step-workspace').classList.toggle('hidden', briefView);
+  const briefBtn = document.getElementById('open-mission-brief');
+  briefBtn.classList.toggle('active', briefView);
+  briefBtn.disabled = App.generating;
   renderStepper();
+  renderGlobalDraftStatus();
+  if (briefView) {
+    renderMissionBrief();
+    return;
+  }
   renderSummary();
   renderForm();
   renderResult();
@@ -390,16 +935,22 @@ function renderStepper() {
     const open = index === 0
       || App.current.steps.slice(0, index).every((item) => item.status === 'confirmed')
       || record.status !== 'empty';
-    return `<button class="step-tab ${step === App.step ? 'active' : ''}" data-step="${step}" ${open && !App.generating ? '' : 'disabled'}>
-      <span class="step-tab-index">0${index + 1}</span>
+    const isActive = App.view === 'steps' && step === App.step;
+    const statusClass = `is-${record.status || 'empty'}`;
+    return `<button class="step-tab ${isActive ? 'active' : ''} ${statusClass}" data-step="${step}" ${open && !App.generating ? '' : 'disabled'}>
+      <span class="step-tab-index">${record.status === 'confirmed' ? '✓' : `0${index + 1}`}</span>
       <span class="step-tab-name">${STEP_NAMES[step]}</span>
       <span class="step-tab-state">${STATUS_NAMES[record.status] || '未开始'}</span>
     </button>`;
   }).join('');
   container.querySelectorAll('.step-tab').forEach((button) => {
     button.addEventListener('click', () => {
-      App.step = button.dataset.step;
-      renderWorkspace();
+      (async () => {
+        if (!(await App.flushDraft(App.step))) return;
+        App.step = button.dataset.step;
+        App.view = 'steps';
+        renderWorkspace();
+      })();
     });
   });
 }
@@ -412,15 +963,21 @@ function renderSummary() {
         <div class="summary-text">${renderMarkdown(item.current_output || '已确认，暂无摘要')}</div>
       </div>`).join('')
     : '<span class="muted">确认步骤后显示摘要。</span>';
+  document.querySelectorAll('#summary-content > .summary-block > .summary-text').forEach((container, index) => {
+    CitationUI.decorate(container, confirmed[index].current_sources || []);
+  });
 }
 
 function renderForm() {
   const record = App.current.steps.find((item) => item.step_type === App.step) || {};
+  const draft = App.drafts[App.step];
+  const value = draft?.input || record.input || {};
   document.getElementById('step-title').textContent = STEP_NAMES[App.step];
   document.getElementById('step-kicker').textContent = `STEP ${STEP_ORDER.indexOf(App.step) + 1}`;
   const badge = document.getElementById('step-status');
-  badge.textContent = STATUS_NAMES[record.status] || '未开始';
-  badge.className = `state-badge ${record.status || ''}`;
+  const draftDirty = Boolean(draft?.dirty || App.draftRuntime[App.step]?.changed);
+  badge.textContent = draftDirty ? '有未提交修改' : (STATUS_NAMES[record.status] || '未开始');
+  badge.className = `state-badge ${draftDirty ? 'dirty' : (record.status || '')}`;
 
   const confirmed = App.current.steps.filter((item) => (
     item.status === 'confirmed' && STEP_ORDER.indexOf(item.step_type) < STEP_ORDER.indexOf(App.step)
@@ -433,24 +990,158 @@ function renderForm() {
 
   const form = document.getElementById('step-form');
   if (App.step === 'background') {
-    syncLocationSearch(record.input || {});
-    form.innerHTML = backgroundForm(record.input || {});
+    syncLocationSearch(draft || {input: value, auxiliary: {}});
+    form.innerHTML = backgroundForm(value);
   } else {
     cancelLocationSearch();
-    if (App.step === 'formation') form.innerHTML = formationForm(record.input || {});
-    else if (App.step === 'task') form.innerHTML = taskForm(record.input || {});
+    if (App.step === 'formation') form.innerHTML = formationForm(value);
+    else if (App.step === 'task') form.innerHTML = taskForm(value);
     else form.innerHTML = '<div class="form-hint">前三个阶段确认后，生成完整定稿。</div>';
   }
   bindDynamicFormControls();
+  bindDraftTracking();
+  decorateDraftFields(draft);
 
+  document.getElementById('save-draft').disabled = App.generating || App.step === 'final';
   document.getElementById('save-input').disabled = App.generating || App.step === 'final';
   const finalReady = App.current.steps.slice(0, 3).every((item) => item.status === 'confirmed');
   document.getElementById('generate-step').disabled = App.generating || (App.step === 'final' && !finalReady);
   document.getElementById('generate-step').textContent = App.step === 'final'
     ? '生成最终定稿'
     : record.current_version ? '重新生成草案' : '生成草案';
-  document.getElementById('confirm-step').disabled = App.generating || record.status !== 'generated' || !record.current_version;
-  document.getElementById('revise-step').disabled = App.generating || !record.current_version;
+  document.getElementById('confirm-step').disabled = App.generating || draftDirty || record.status !== 'generated' || !record.current_version;
+  document.getElementById('revise-step').disabled = App.generating || draftDirty || !record.current_version;
+  renderDraftSaveStatus();
+}
+
+function renderMissionBrief() {
+  if (!App.current || App.view !== 'brief') return;
+  const brief = App.missionBrief;
+  const field = document.getElementById('mission-brief-text');
+  if (document.activeElement !== field) field.value = brief?.text || '';
+  updateMissionBriefCounter();
+  updateSkipMissionBriefLabel();
+  const status = document.getElementById('mission-brief-status');
+  const statusNames = {editing: '编辑中', skipped: '已跳过', applied: '已应用'};
+  status.textContent = statusNames[brief?.status] || '待填写';
+  status.className = `state-badge ${brief?.status === 'applied' ? 'confirmed' : ''}`;
+  const analyze = document.getElementById('analyze-mission-brief');
+  analyze.textContent = brief?.last_applied_analysis_id ? '重新分析' : '分析并预填';
+  analyze.disabled = App.briefBusy;
+  document.getElementById('skip-mission-brief').disabled = App.briefBusy;
+  field.disabled = App.briefBusy;
+
+  const container = document.getElementById('mission-brief-result');
+  const analysis = App.briefAnalysis;
+  if (!analysis) {
+    container.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
+  const fields = flattenClientPrefill(analysis.prefill || {});
+  const evidence = new Map((analysis.field_evidence || []).map((item) => [item.path, item]));
+  const applied = analysis.appliedResult;
+  const missing = applied?.missing_fields || Object.fromEntries(STEP_ORDER.slice(0, 3).map((step) => [step, App.drafts[step]?.missing_fields || []]));
+  const preview = analysis.preview || {};
+  const cards = STEP_ORDER.slice(0, 3).map((step) => {
+    const stepFields = Object.entries(fields).filter(([path]) => path.startsWith(`${step}.`));
+    const stepMissing = missing[step] || [];
+    return `<section class="prefill-summary-card">
+      <div class="prefill-card-header"><h4>${escapeHtml(STEP_NAMES[step])}</h4><button type="button" class="step-jump-btn" data-goto-step="${escapeAttr(step)}">前往填写 →</button></div>
+      ${stepFields.length ? stepFields.map(([path, value]) => {
+        const source = evidence.get(path) || {};
+        return `<div class="prefill-item"><strong>${escapeHtml(fieldLabel(path))}</strong>：${escapeHtml(displayBriefValue(value))}<span class="prefill-evidence">原文：${escapeHtml(source.evidence || '')}${source.normalization_note ? ` · ${escapeHtml(source.normalization_note)}` : ''}</span></div>`;
+      }).join('') : '<div class="muted">未提取到明确字段</div>'}
+      ${stepMissing.length ? `<div class="missing-item">待补充：${stepMissing.map(fieldLabel).map(escapeHtml).join('、')}</div>` : '<div class="prefill-item">必填项已完整</div>'}
+    </section>`;
+  }).join('');
+  const diffItems = STEP_ORDER.slice(0, 3).flatMap((step) => {
+    const value = preview[step] || {};
+    return [
+      ...(value.added || []).map((item) => `<div class="diff-item">新增 · ${escapeHtml(fieldLabel(item.path))} → ${escapeHtml(displayBriefValue(item.proposed))}</div>`),
+      ...(value.replaced || []).map((item) => `<div class="diff-item">替换 · ${escapeHtml(fieldLabel(item.path))}：${escapeHtml(displayBriefValue(item.current))} → ${escapeHtml(displayBriefValue(item.proposed))}</div>`),
+      ...(value.removed || []).map((item) => `<div class="diff-item">移除旧预填 · ${escapeHtml(fieldLabel(item.path))}：${escapeHtml(displayBriefValue(item.current))}</div>`),
+      ...(value.conflicts || []).map((item) => `<label class="diff-item conflict-choice"><input type="checkbox" data-brief-override="${escapeAttr(item.path)}"><span>冲突 · ${escapeHtml(fieldLabel(item.path))}：保留 ${escapeHtml(displayBriefValue(item.current))}；勾选后改为 ${escapeHtml(displayBriefValue(item.proposed))}</span></label>`),
+    ];
+  });
+  const issues = [
+    ...(analysis.issues || []).map((item) => `${item.evidence}：${item.question}`),
+    ...(analysis.unmapped_fragments || []).map((item) => `未映射：${item}`),
+  ];
+  const alreadyApplied = Boolean(applied || App.missionBrief?.last_applied_analysis_id === analysis.analysis_id);
+  container.innerHTML = `<div class="brief-result-heading"><h3>${alreadyApplied ? '预填结果' : '分析与差异预览'}</h3><span class="muted">提取 ${Object.keys(fields).length} 项</span></div>
+    <div class="prefill-summary-grid">${cards}</div>
+    ${diffItems.length && !alreadyApplied ? `<div class="brief-issues"><strong>拟应用变更</strong>${diffItems.join('')}</div>` : ''}
+    ${issues.length ? `<div class="brief-issues"><strong>需要确认</strong>${issues.map((item) => `<div class="brief-issue">${escapeHtml(item)}</div>`).join('')}</div>` : ''}
+    ${alreadyApplied
+      ? '<div class="brief-apply-actions"><button id="continue-to-steps" type="button" class="primary-button">进入步骤补充填写</button></div>'
+      : '<div class="brief-apply-actions"><button id="apply-mission-brief" type="button" class="primary-button">应用预填变更</button></div>'}`;
+  container.classList.remove('hidden');
+  document.getElementById('apply-mission-brief')?.addEventListener('click', () => App.applyMissionBrief(false));
+  document.getElementById('continue-to-steps')?.addEventListener('click', () => {
+    App.view = 'steps';
+    renderWorkspace();
+    scrollWorkspaceToTop();
+  });
+  container.querySelectorAll('[data-goto-step]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const targetStep = button.dataset.gotoStep;
+      const index = STEP_ORDER.indexOf(targetStep);
+      const record = App.current.steps.find((item) => item.step_type === targetStep) || {};
+      const open = index === 0
+        || App.current.steps.slice(0, index).every((item) => item.status === 'confirmed')
+        || record.status !== 'empty';
+      App.step = open ? targetStep : 'background';
+      App.view = 'steps';
+      renderWorkspace();
+      scrollWorkspaceToTop();
+    });
+  });
+}
+
+function updateSkipMissionBriefLabel() {
+  const skip = document.getElementById('skip-mission-brief');
+  const field = document.getElementById('mission-brief-text');
+  if (!skip || !field) return;
+  const unchangedApplied = App.missionBrief?.status === 'applied'
+    && (App.missionBrief?.text || '') === field.value.trim();
+  skip.textContent = unchangedApplied ? '返回步骤填写' : '暂不分析，直接填写';
+}
+
+function updateMissionBriefCounter() {
+  const field = document.getElementById('mission-brief-text');
+  const counter = document.getElementById('mission-brief-counter');
+  if (field && counter) counter.textContent = `${field.value.trim().length.toLocaleString()} / 2,000`;
+}
+
+function showBriefMessage(message, error = false) {
+  const element = document.getElementById('mission-brief-message');
+  if (!element) return;
+  element.textContent = message || '';
+  element.className = error ? 'error' : '';
+}
+
+function flattenClientPrefill(value, prefix = '') {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return value === null || value === '' || (Array.isArray(value) && !value.length) ? {} : {[prefix]: value};
+  }
+  return Object.entries(value).reduce((result, [key, item]) => {
+    if (['__proto__', 'prototype', 'constructor'].includes(key)) return result;
+    return {...result, ...flattenClientPrefill(item, prefix ? `${prefix}.${key}` : key)};
+  }, {});
+}
+
+function fieldLabel(path) {
+  if (FIELD_LABELS[path]) return FIELD_LABELS[path];
+  const labels = {red: '红方', blue: '蓝方', branches: '军兵种', echelon: '层级', approximate_scale: '大致规模', weapons: '装备', custom_weapons: '自定义装备', initial_deployment: '初始部署', reserve_requirements: '预备队要求', support_requirements: '保障要求', custom_requirements: '其他要求', custom: '自定义内容', campaign_tactics: '战役战法', tactical_tactics: '战术战法'};
+  return path.split('.').slice(1).map((item) => labels[item] || item).join(' · ');
+}
+
+function displayBriefValue(value) {
+  if (Array.isArray(value)) return value.join('、');
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  const labels = {terrain_template: '地理类型模板', exact_location: '指定真实地点', manual: '手动设置', inferred: '自动推定'};
+  return labels[value] || String(value ?? '');
 }
 
 function backgroundForm(value) {
@@ -475,7 +1166,7 @@ function backgroundForm(value) {
     ${selectField('season', '季节', scenarioOptions.seasons, value.season)}
     ${selectField('operation_context', '行动背景', scenarioOptions.operation_contexts, value.operation_context)}
     ${inputField('time_condition', '时间条件', value.time_condition, 100, '日期、月份、昼夜条件或不指定')}
-    ${selectField('weather_mode', '气象模式', ['inferred', 'manual'], value.weather_mode, {'inferred': '根据地点/地理类型推定', 'manual': '手动设置'})}
+    ${selectField('weather_mode', '气象模式', ['inferred', 'manual'], value.weather_mode || 'inferred', {'inferred': '根据地点/地理类型推定', 'manual': '手动设置'}, false)}
     <div id="manual-weather" class="field full manual-weather"><div class="subsection-title">手动气象</div><div class="form-grid">
       ${inputField('weather_temperature', '温度范围', weather.temperature, 100, '例如：-5°C 至 3°C')}
       ${inputField('weather_precipitation', '降水', weather.precipitation, 100, '例如：小雪')}
@@ -505,7 +1196,7 @@ function sideForm(side, label, value) {
     value.custom_weapons || [],
     (value.weapons || []).filter((item) => !builtinWeapons.includes(item)),
   );
-  return `<fieldset class="field full side-field"><legend>${label}编成与装备</legend><div class="form-grid">
+  return `<fieldset class="field full side-field" data-side="${escapeAttr(side)}"><legend>${label}编成与装备</legend><div class="form-grid">
     ${selectField(`${side}_echelon`, '编成层级', scenarioOptions.echelons, value.echelon)}
     <fieldset class="field full"><legend>军兵种（多选）</legend><div class="choice-row">
       ${withSavedOptions(branches, savedBranches).map((item) => checkChoice(`${side}_branches`, item, savedBranches?.includes(item))).join('')}
@@ -619,6 +1310,8 @@ function confirmWeaponSelection() {
   state.innerHTML = `${options.map((item) => `<input type="checkbox" class="weapon-hidden-checkbox" name="${escapeAttr(side)}_weapons" value="${escapeAttr(item)}" checked>`).join('')}${custom.map((item) => `<input type="hidden" name="${escapeAttr(side)}_custom_weapons" value="${escapeAttr(item)}">`).join('')}`;
   updateWeaponSummary(side, [...options, ...custom]);
   document.getElementById('weapon-modal').classList.add('hidden');
+  App.markDraftTouched(`formation.${side}.weapons`);
+  App.markDraftTouched(`formation.${side}.custom_weapons`);
 }
 
 function updateWeaponSummary(side, values) {
@@ -643,7 +1336,8 @@ function recommendationStatus(value) {
 function objectiveField(name, label, value, recommendations, snapshots) {
   const selected = value.selected || [];
   const options = mergeRecommendationOptions(recommendations, selected, snapshots);
-  return `<fieldset class="field task-objective"><legend>${label}</legend><div class="recommendation-list">
+  const side = name.startsWith('red') ? 'red' : 'blue';
+  return `<fieldset class="field task-objective" data-side="${side}"><legend>${label}</legend><div class="recommendation-list">
     ${options.map((item) => recommendationChoice(`${name}_selected`, item, selected.includes(item.label))).join('')}
   </div><label for="${name}_custom" class="form-hint">自定义目标</label><textarea id="${name}_custom" name="${name}_custom" maxlength="1000" placeholder="可输入自定义目标">${escapeHtml(value.custom || '')}</textarea></fieldset>`;
 }
@@ -708,6 +1402,7 @@ function bindDynamicFormControls() {
       control.querySelector('.custom-items').insertAdjacentHTML('beforeend', `<span class="custom-item" data-value="${escapeAttr(value)}">${escapeHtml(value)}<button type="button" class="custom-remove" aria-label="删除 ${escapeAttr(value)}">×</button></span>`);
       input.value = '';
       bindCustomRemovers(control);
+      markCustomControlTouched(control.dataset.name);
     };
     control.querySelector('.custom-add')?.addEventListener('click', add);
     control.querySelector('.custom-add-input')?.addEventListener('keydown', (event) => {
@@ -731,16 +1426,25 @@ function bindDynamicFormControls() {
       document.getElementById('terrain-template-fields').classList.toggle('hidden', exact);
     };
     locationModes.forEach((input) => input.addEventListener('change', updateLocationMode));
-    document.getElementById('location-query').addEventListener('input', onLocationQueryInput);
+    const queryField = document.getElementById('location-query');
+    queryField.addEventListener('input', onLocationQueryInput);
     updateLocationMode();
     renderLocationSearch();
+    if (
+      checkedValue(document.getElementById('step-form'), 'location_mode') === 'exact_location'
+      && !App.locationSearch.selected
+      && App.locationSearch.query.trim().length >= 2
+    ) {
+      onLocationQueryInput({target: queryField});
+    }
   }
 }
 
-function syncLocationSearch(input) {
+function syncLocationSearch(draft) {
   cancelLocationSearch();
+  const input = draft.input || {};
   const selected = input.location_mode === 'exact_location' ? input.location || null : null;
-  App.locationSearch.query = selected?.display_name || '';
+  App.locationSearch.query = selected?.display_name || draft.auxiliary?.location_query || '';
   App.locationSearch.selected = selected;
   App.locationSearch.candidates = [];
   App.locationSearch.state = selected ? 'selected' : 'idle';
@@ -835,6 +1539,8 @@ async function selectLocation(index) {
   const location = App.locationSearch.candidates[index];
   if (!location) return;
   cancelLocationSearch();
+  const scenarioId = App.current?.id;
+  const requestId = App.locationSearch.requestId;
   App.locationSearch.selected = location;
   App.locationSearch.query = location.display_name;
   App.locationSearch.candidates = [];
@@ -844,6 +1550,7 @@ async function selectLocation(index) {
   App.locationSearch.profileState = 'loading';
   document.getElementById('location-query').value = location.display_name;
   renderLocationSearch();
+  App.markDraftTouched('background.location');
   try {
     const season = fieldValue(document.getElementById('step-form'), 'season');
     const response = await fetch(`${API}/api/locations/profile`, {
@@ -852,11 +1559,21 @@ async function selectLocation(index) {
     });
     const body = await response.json();
     if (!response.ok) throw new Error(localizedError(body));
-    if (App.locationSearch.selected?.place_id !== location.place_id) return;
+    if (
+      App.current?.id !== scenarioId
+      || App.locationSearch.requestId !== requestId
+      || App.locationSearch.selected?.place_id !== location.place_id
+      || fieldValue(document.getElementById('step-form'), 'season') !== season
+    ) return;
     App.locationSearch.profile = body;
     App.locationSearch.profileState = 'loaded';
+    App.markDraftTouched('background.location');
   } catch (error) {
-    if (App.locationSearch.selected?.place_id !== location.place_id) return;
+    if (
+      App.current?.id !== scenarioId
+      || App.locationSearch.requestId !== requestId
+      || App.locationSearch.selected?.place_id !== location.place_id
+    ) return;
     App.locationSearch.profileState = 'failed';
     App.locationSearch.message = error.message || '典型资料加载失败，可手动设置气象';
   }
@@ -875,6 +1592,7 @@ function clearSelectedLocation() {
   document.getElementById('location-query').value = '';
   document.getElementById('location-query').focus();
   renderLocationSearch();
+  App.markDraftTouched('background.location');
 }
 
 function locationMeta(location) {
@@ -894,27 +1612,13 @@ function renderLocationProfile(search) {
   return `<div class="location-profile-card"><div><strong>典型地理</strong><p>${escapeHtml(geography.terrain || '暂无资料')}</p></div><div><strong>典型气象</strong><p>${escapeHtml(climate.seasonal_temperature || '暂无资料')}</p></div><small>${escapeHtml(search.profile.notice || '典型值')} · 来源：${escapeHtml(search.profile.source || '环境知识库')}</small></div>`;
 }
 
-function readForm(step) {
+function readDraftForm(step) {
   const form = document.getElementById('step-form');
+  if (!form) return null;
   if (step === 'background') {
-    const locationMode = checkedValue(form, 'location_mode');
-    let terrainTypes = checkedValues(form, 'terrain_types');
-    let customTerrainTypes = customListValues('custom_terrain_types');
-    let location = null;
-    if (locationMode === 'exact_location' && !App.locationSearch.selected) {
-      toast('请从地址搜索结果中选择一个地点', 'error');
-      return null;
-    }
-    if (locationMode === 'exact_location') {
-      location = App.locationSearch.selected;
-      terrainTypes = [];
-      customTerrainTypes = [];
-    } else if (!terrainTypes.length && !customTerrainTypes.length) {
-      toast('请至少选择一种地理类型', 'error');
-      return null;
-    }
+    const locationMode = checkedValue(form, 'location_mode') || 'terrain_template';
     const weatherMode = fieldValue(form, 'weather_mode');
-    let weather = null;
+    let weather;
     if (weatherMode === 'manual') {
       weather = compactObject({
         temperature: fieldValue(form, 'weather_temperature'),
@@ -923,36 +1627,26 @@ function readForm(step) {
         visibility: fieldValue(form, 'weather_visibility'),
         special: fieldValue(form, 'weather_special'),
       });
-      if (!Object.keys(weather).length) {
-        toast('手动气象模式下请至少填写一项气象条件', 'error');
-        return null;
-      }
     }
     return {
       location_mode: locationMode,
-      location,
-      location_profile: location ? App.locationSearch.profile : null,
-      terrain_types: terrainTypes,
-      custom_terrain_types: customTerrainTypes,
+      location: locationMode === 'exact_location' ? App.locationSearch.selected : null,
+      location_profile: locationMode === 'exact_location' && App.locationSearch.selected ? App.locationSearch.profile : null,
+      location_query: fieldValue(form, 'location_query'),
+      terrain_types: checkedValues(form, 'terrain_types'),
+      custom_terrain_types: customListValues('custom_terrain_types'),
       season: fieldValue(form, 'season'),
-      weather_mode: weatherMode,
-      weather,
+      weather_mode: weatherMode || 'inferred',
+      weather: weather || null,
       time_condition: fieldValue(form, 'time_condition') || null,
       operation_context: fieldValue(form, 'operation_context'),
       custom_requirements: fieldValue(form, 'custom_requirements'),
     };
   }
   if (step === 'formation') {
-    const readSide = (side, label) => {
-      const branches = checkedValues(form, `${side}_branches`);
-      const echelon = fieldValue(form, `${side}_echelon`);
-      if (!branches.length || !echelon) {
-        toast(`请填写${label}编成层级并至少选择一个军兵种`, 'error');
-        return null;
-      }
-      return {
-        branches,
-        echelon,
+    const readSide = (side) => ({
+        branches: checkedValues(form, `${side}_branches`),
+        echelon: fieldValue(form, `${side}_echelon`),
         approximate_scale: fieldValue(form, `${side}_approximate_scale`) || null,
         weapons: checkedValues(form, `${side}_weapons`),
         custom_weapons: hiddenValues(form, `${side}_custom_weapons`),
@@ -960,13 +1654,8 @@ function readForm(step) {
         reserve_requirements: fieldValue(form, `${side}_reserve_requirements`) || null,
         support_requirements: fieldValue(form, `${side}_support_requirements`) || null,
         custom_requirements: fieldValue(form, `${side}_custom_requirements`),
-      };
-    };
-    const red = readSide('red', '红方');
-    if (!red) return null;
-    const blue = readSide('blue', '蓝方');
-    if (!blue) return null;
-    return {scenario_scale: fieldValue(form, 'scenario_scale'), red, blue};
+      });
+    return {scenario_scale: fieldValue(form, 'scenario_scale'), red: readSide('red'), blue: readSide('blue')};
   }
   const redObjective = {selected: checkedValues(form, 'red_objective_selected'), custom: fieldValue(form, 'red_objective_custom')};
   const blueObjective = {selected: checkedValues(form, 'blue_objective_selected'), custom: fieldValue(form, 'blue_objective_custom')};
@@ -976,22 +1665,6 @@ function readForm(step) {
   const blueCampaignTactics = {selected: [], custom: customListValues('blue_campaign_tactics_custom')};
   const redTacticalTactics = {selected: [], custom: customListValues('red_tactical_tactics_custom')};
   const blueTacticalTactics = {selected: [], custom: customListValues('blue_tactical_tactics_custom')};
-  if ((!redObjective.selected.length && !redObjective.custom) || (!blueObjective.selected.length && !blueObjective.custom)) {
-    toast('红蓝双方目标均需选择推荐项或填写自定义目标', 'error');
-    return null;
-  }
-  const tacticGroups = [
-    campaignTactics,
-    tacticalTactics,
-    redCampaignTactics,
-    blueCampaignTactics,
-    redTacticalTactics,
-    blueTacticalTactics,
-  ];
-  if (!tacticGroups.some((item) => item.selected.length || item.custom.length)) {
-    toast('请至少选择或添加一种战役战法或战术战法', 'error');
-    return null;
-  }
   return {
     red_objective: redObjective,
     blue_objective: blueObjective,
@@ -1015,42 +1688,133 @@ function readForm(step) {
   };
 }
 
+function readForm(step) {
+  const data = readDraftForm(step);
+  if (!data) return null;
+  if (step === 'background') {
+    if (data.location_mode === 'exact_location' && !data.location) {
+      toast('请从地址搜索结果中选择一个地点', 'error');
+      focusFormField('location_query');
+      return null;
+    }
+    if (data.location_mode === 'terrain_template' && !data.terrain_types.length && !data.custom_terrain_types.length) {
+      toast('请至少选择一种地理类型', 'error');
+      return null;
+    }
+    if (!data.season || !data.operation_context) {
+      toast('请选择季节和行动背景', 'error');
+      focusFormField(!data.season ? 'season' : 'operation_context');
+      return null;
+    }
+    if (data.weather_mode === 'manual' && !Object.keys(data.weather || {}).length) {
+      toast('手动气象模式下请至少填写一项气象条件', 'error');
+      focusFormField('weather_temperature');
+      return null;
+    }
+    delete data.location_query;
+    return data;
+  }
+  if (step === 'formation') {
+    if (!data.scenario_scale) {
+      toast('请选择想定规模', 'error');
+      focusFormField('scenario_scale');
+      return null;
+    }
+    for (const [side, label] of [['red', '红方'], ['blue', '蓝方']]) {
+      if (!data[side].branches.length || !data[side].echelon) {
+        toast(`请填写${label}编成层级并至少选择一个军兵种`, 'error');
+        focusFormField(`${side}_echelon`);
+        return null;
+      }
+    }
+    return data;
+  }
+  const objectivesReady = [data.red_objective, data.blue_objective].every((item) => item.selected.length || item.custom);
+  if (!objectivesReady) {
+    toast('红蓝双方目标均需选择推荐项或填写自定义目标', 'error');
+    focusFormField(!data.red_objective.selected.length && !data.red_objective.custom ? 'red_objective_custom' : 'blue_objective_custom');
+    return null;
+  }
+  const tacticGroups = ['campaign_tactics', 'tactical_tactics', 'red_campaign_tactics', 'blue_campaign_tactics', 'red_tactical_tactics', 'blue_tactical_tactics'];
+  if (!tacticGroups.some((key) => data[key].selected.length || data[key].custom.length)) {
+    toast('请至少选择或添加一种战役战法或战术战法', 'error');
+    return null;
+  }
+  return data;
+}
+
 function renderResult() {
   const record = App.current.steps.find((item) => item.step_type === App.step) || {};
+  const live = activeGenerationStream();
   if (record.status !== 'failed') document.getElementById('result-error').classList.add('hidden');
-  document.getElementById('result-version').textContent = record.current_version ? `V${record.current_version}` : '';
+  const version = live?.version || record.current_version;
+  document.getElementById('result-version').textContent = version ? `V${version}` : '';
   const output = document.getElementById('result-output');
-  if (record.current_output) {
-    streamBuffer = record.current_output;
-    output.innerHTML = renderMarkdown(record.current_output);
-  }
-  else if (!App.generating) output.innerHTML = '<span class="muted">填写表单后可直接保存或生成草案。</span>';
-  document.getElementById('result-sources').innerHTML = (record.current_sources || []).map((source) => (
-    `<span class="source-pill">${escapeHtml(sourceName(source.backend))} · ${escapeHtml(sourceName(source.category))} · ${escapeHtml(source.id || '')}</span>`
-  )).join('');
-  if (!App.generating) document.getElementById('result-progress').classList.add('hidden');
+  streamBuffer = live ? live.text : (record.current_output || '');
+  streamSources = live ? live.sources : (record.current_sources || []);
+  output.innerHTML = streamBuffer ? renderMarkdown(streamBuffer) : '<span class="muted">填写表单后可直接保存或生成草案。</span>';
+  document.getElementById('copy-result')?.classList.toggle('hidden', !streamBuffer.trim());
+  renderResultSources();
+  document.getElementById('result-progress').classList.toggle('hidden', !live || live.done);
 }
 
 function clearResult() {
+  CitationUI.close();
+  if (markdownTimer) clearTimeout(markdownTimer);
+  markdownTimer = null;
   streamBuffer = '';
+  streamSources = [];
   document.getElementById('result-output').innerHTML = '';
-  document.getElementById('result-sources').innerHTML = '';
+  document.getElementById('copy-result')?.classList.add('hidden');
+  document.getElementById('result-sources').replaceChildren();
+  document.getElementById('result-sources').classList.add('hidden');
   document.getElementById('result-error').classList.add('hidden');
   document.getElementById('result-progress').classList.add('hidden');
 }
 
+async function copyResultToClipboard() {
+  const text = String(streamBuffer || '').trim();
+  if (!text) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      textarea.remove();
+    }
+    toast('已复制正文内容', 'success');
+  } catch {
+    toast('复制失败，请手动选择复制', 'error');
+  }
+}
+
 function handleEvent(event) {
+  if (!generationStream) return;
+  if (event.type === 'source' && !generationStream.sources.some(source => source.id === event.source.id)) {
+    generationStream.sources.push(event.source);
+  } else if (event.type === 'content') {
+    generationStream.text += event.delta || '';
+  } else if (event.type === 'done') {
+    generationStream.done = true;
+    generationStream.version = event.version;
+    if (Array.isArray(event.sources)) generationStream.sources = event.sources;
+  }
+  if (!activeGenerationStream()) return;
+  streamBuffer = generationStream.text;
+  streamSources = generationStream.sources;
   if (event.type === 'progress') {
     const progress = document.getElementById('result-progress');
     progress.innerHTML = `${escapeHtml(event.message || '正在生成')}<span class="loading-dots"><i></i><i></i><i></i></span>`;
     progress.classList.remove('hidden');
   } else if (event.type === 'source') {
-    const source = document.createElement('span');
-    source.className = 'source-pill';
-    source.textContent = `${sourceName(event.source.backend)} · ${sourceName(event.source.category)} · ${event.source.id || ''}`;
-    document.getElementById('result-sources').appendChild(source);
+    renderResultSources();
   } else if (event.type === 'content') {
-    streamBuffer += event.delta || '';
     scheduleMarkdownRender();
   } else if (event.type === 'error') {
     showResultError(ERROR_MESSAGES[event.code] || '生成失败，请稍后重试');
@@ -1059,6 +1823,11 @@ function handleEvent(event) {
     document.getElementById('result-progress').classList.add('hidden');
     flushMarkdownRender();
   }
+}
+
+function activeGenerationStream() {
+  return generationStream && App.current?.id === generationStream.scenarioId && App.step === generationStream.step
+    ? generationStream : null;
 }
 
 function scheduleMarkdownRender() {
@@ -1070,8 +1839,17 @@ function flushMarkdownRender() {
   if (markdownTimer) clearTimeout(markdownTimer);
   markdownTimer = null;
   const output = document.getElementById('result-output');
+  const stickToBottom = !output.scrollHeight || (output.scrollHeight - (output.scrollTop || 0) - (output.clientHeight || 0) < 80);
   output.innerHTML = renderMarkdown(streamBuffer);
-  output.scrollTop = output.scrollHeight;
+  document.getElementById('copy-result')?.classList.toggle('hidden', !streamBuffer.trim());
+  renderResultSources();
+  if (stickToBottom) output.scrollTop = output.scrollHeight;
+}
+
+function renderResultSources() {
+  const cited = CitationUI.decorate(document.getElementById('result-output'), streamSources);
+  const live = activeGenerationStream();
+  CitationUI.renderSources(document.getElementById('result-sources'), cited, streamSources, Boolean(streamBuffer) && (!live || live.done || cited.length > 0));
 }
 
 function renderMarkdown(text) {
@@ -1113,6 +1891,8 @@ const KnowledgeApp = {
   selected: null,
   entries: [],
   pendingDelete: null,
+  searchQuery: '',
+  statusFilter: 'all',
   deduplication: {enabled: true, threshold: 0.95},
 
   async init() {
@@ -1121,6 +1901,20 @@ const KnowledgeApp = {
     document.getElementById('add-knowledge').addEventListener('click', () => this.openCreate());
     document.getElementById('submit-knowledge').addEventListener('click', () => this.create());
     document.getElementById('confirm-knowledge-delete').addEventListener('click', () => this.confirmRemove());
+    document.getElementById('knowledge-content')?.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        this.create();
+      }
+    });
+    document.getElementById('kb-search')?.addEventListener('input', (event) => {
+      this.searchQuery = event.target.value.trim().toLowerCase();
+      renderKnowledgeEntries();
+    });
+    document.getElementById('kb-filter-status')?.addEventListener('change', (event) => {
+      this.statusFilter = event.target.value;
+      renderKnowledgeEntries();
+    });
     await Promise.all([this.loadBases(), this.loadDeduplication()]);
   },
 
@@ -1155,6 +1949,9 @@ const KnowledgeApp = {
       if (!response.ok) throw new Error();
       this.bases = await response.json();
       if (!this.bases.some((item) => item.kb_id === this.selected)) this.selected = null;
+      if (!this.selected && this.bases.length > 0 && App.page === 'knowledge') {
+        this.selected = this.bases[0].kb_id;
+      }
     } catch {
       this.bases = [];
       this.selected = null;
@@ -1261,6 +2058,8 @@ const KnowledgeApp = {
   async confirmRemove() {
     if (!this.pendingDelete) return;
     const id = this.pendingDelete;
+    const button = document.getElementById('confirm-knowledge-delete');
+    if (button) button.disabled = true;
     try {
       const response = await fetch(`${API}/api/delete_knowledge?k_id=${encodeURIComponent(id)}&kb_id=${encodeURIComponent(this.selected)}`, {method: 'DELETE'});
       const body = await response.json();
@@ -1272,6 +2071,8 @@ const KnowledgeApp = {
       toast('知识已删除', 'success');
     } catch {
       toast('知识删除失败', 'error');
+    } finally {
+      if (button) button.disabled = false;
     }
   },
 };
@@ -1291,17 +2092,33 @@ function renderKbBases(items, activeId) {
 
 function renderKnowledgeEntries() {
   const container = document.getElementById('knowledge-list');
-  document.getElementById('kb-count').textContent = KnowledgeApp.selected ? `${KnowledgeApp.entries.length} 条` : '';
   if (!KnowledgeApp.selected) {
+    document.getElementById('kb-count').textContent = '';
     container.innerHTML = '<div class="empty-state">选择左侧知识集合查看内容。</div>';
     return;
   }
+  const query = KnowledgeApp.searchQuery || '';
+  const statusFilter = KnowledgeApp.statusFilter || 'all';
+  const filtered = KnowledgeApp.entries.filter((entry) => {
+    if (statusFilter === 'verified' && !entry.verified) return false;
+    if (statusFilter === 'unverified' && entry.verified) return false;
+    if (!query) return true;
+    const haystack = `${entry.content || ''} ${entry.source || ''} ${entry.level || ''} ${entry.k_id || ''}`.toLowerCase();
+    return haystack.includes(query);
+  });
+  document.getElementById('kb-count').textContent = filtered.length === KnowledgeApp.entries.length
+    ? `${KnowledgeApp.entries.length} 条`
+    : `${filtered.length} / ${KnowledgeApp.entries.length} 条`;
   if (!KnowledgeApp.entries.length) {
     container.innerHTML = '<div class="empty-state">该知识集合暂无条目。</div>';
     return;
   }
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty-state">没有符合当前筛选条件的知识条目。</div>';
+    return;
+  }
   const base = KnowledgeApp.bases.find((item) => item.kb_id === KnowledgeApp.selected);
-  container.innerHTML = KnowledgeApp.entries.map((entry) => `<article class="knowledge-card">
+  container.innerHTML = filtered.map((entry) => `<article class="knowledge-card">
     <div class="knowledge-card-body"><div class="knowledge-card-content">${escapeHtml(entry.content)}</div>
     <div class="knowledge-card-meta">来源：${escapeHtml(entry.source || base?.name || entry.kb_id)} · 层级：${escapeHtml(entry.level || 'general')} · ${escapeHtml(entry.k_id)}</div>
     <div class="knowledge-card-review ${entry.verified ? 'approved' : ''}">${entry.verified ? '已审核' : '待审核'}</div>${entry.similarity_warning ? `<div class="knowledge-similarity-warning">高相似度提醒：${(Number(entry.similarity_score) * 100).toFixed(1)}%<br>最相似知识：${escapeHtml(entry.similar_content || '')}</div>` : ''}</div>
@@ -1315,9 +2132,155 @@ function renderKnowledgeEntries() {
   });
 }
 
-function selectField(name, label, options, selectedValue, labels = {}) {
+function bindDraftTracking() {
+  const form = document.getElementById('step-form');
+  if (!form || App.step === 'final') return;
+  const track = (event) => {
+    const target = event.target;
+    if (!target.name || target.classList.contains('custom-add-input')) return;
+    if (target.name === 'season' && App.locationSearch.selected) {
+      cancelLocationSearch();
+      App.locationSearch.profile = null;
+      App.locationSearch.profileState = 'idle';
+      App.locationSearch.message = '季节已变化，请重新选择地点以更新典型资料';
+      renderLocationSearch();
+    }
+    const path = controlPathForName(target.name);
+    if (path) App.markDraftTouched(path);
+  };
+  form.addEventListener('input', track);
+  form.addEventListener('change', track);
+}
+
+function controlPathForName(name) {
+  if (!name || App.step === 'final') return null;
+  if (App.step === 'background') {
+    if (name.startsWith('weather_')) return `background.weather.${name.slice('weather_'.length)}`;
+    return `background.${name}`;
+  }
+  if (App.step === 'formation') {
+    if (name === 'scenario_scale') return 'formation.scenario_scale';
+    const match = name.match(/^(red|blue)_(.+)$/);
+    return match ? `formation.${match[1]}.${match[2]}` : null;
+  }
+  const selected = name.match(/^(red_objective|blue_objective|campaign_tactics|tactical_tactics)_selected$/);
+  if (selected) return `task.${selected[1]}.selected`;
+  const custom = name.match(/^(red_objective|blue_objective)_custom$/);
+  if (custom) return `task.${custom[1]}.custom`;
+  const sideCustom = name.match(/^(red|blue)_(campaign|tactical)_tactics_custom$/);
+  if (sideCustom) return `task.${sideCustom[1]}_${sideCustom[2]}_tactics.custom`;
+  return `task.${name}`;
+}
+
+function markCustomControlTouched(name) {
+  const path = controlPathForName(name);
+  if (path) App.markDraftTouched(path);
+}
+
+function syncStepDraftUI() {
+  if (!App.current) return;
+  renderGlobalDraftStatus();
+  if (App.view !== 'steps') return;
+  const record = App.current.steps.find((item) => item.step_type === App.step) || {};
+  const draft = App.drafts[App.step];
+  const draftDirty = Boolean(draft?.dirty || App.draftRuntime[App.step]?.changed);
+  const badge = document.getElementById('step-status');
+  if (badge) {
+    badge.textContent = draftDirty ? '有未提交修改' : (STATUS_NAMES[record.status] || '未开始');
+    badge.className = `state-badge ${draftDirty ? 'dirty' : (record.status || '')}`;
+  }
+  const confirmBtn = document.getElementById('confirm-step');
+  if (confirmBtn) {
+    confirmBtn.disabled = App.generating || draftDirty || record.status !== 'generated' || !record.current_version;
+  }
+  const reviseBtn = document.getElementById('revise-step');
+  if (reviseBtn) {
+    reviseBtn.disabled = App.generating || draftDirty || !record.current_version;
+  }
+  decorateDraftFields(draft);
+}
+
+function decorateDraftFields(draft) {
+  if (!draft || App.step === 'final') return;
+  const form = document.getElementById('step-form');
+  if (!form || typeof form.querySelector !== 'function') return;
+  form.querySelectorAll('.field-source-badge, .field-missing-badge').forEach((el) => el.remove());
+  const decorate = (path, className, text, title = '') => {
+    const controlName = controlNameForPath(path);
+    const control = form.querySelector(`[name="${CSS.escape(controlName)}"]`) || form.querySelector(`.custom-list-control[data-name="${CSS.escape(controlName)}"]`);
+    const field = control?.closest('.field');
+    const label = field?.querySelector('label, legend');
+    if (!label || label.querySelector(`.${className}`)) return;
+    const badge = document.createElement('span');
+    badge.className = className;
+    badge.textContent = text;
+    if (title) badge.title = title;
+    label.appendChild(badge);
+  };
+  Object.entries(draft.field_sources || {}).forEach(([path, source]) => {
+    if (source?.source !== 'brief') return;
+    decorate(path, 'field-source-badge', '来自任务概述', source.evidence || '');
+  });
+  (draft.missing_fields || []).forEach((path) => decorate(path, 'field-missing-badge', '待补充'));
+  const existingNote = form.querySelector('.dirty-note');
+  if (draft.dirty || App.draftRuntime[App.step]?.changed) {
+    if (!existingNote) {
+      const note = document.createElement('div');
+      note.className = 'dirty-note';
+      note.textContent = '当前表单含未正式保存的修改；旧正文仍对应上一次保存的输入，确认操作已暂停。';
+      form.prepend(note);
+    }
+  } else if (existingNote) {
+    existingNote.remove();
+  }
+}
+
+function controlNameForPath(path) {
+  const relative = path.split('.').slice(1);
+  if (path === 'background.location') return 'location_query';
+  if (path === 'task.tactics') return 'red_campaign_tactics_custom';
+  if (relative[0] === 'weather') return `weather_${relative[1] || 'temperature'}`;
+  if (App.step === 'formation') return relative.join('_');
+  if (App.step === 'task') {
+    if (relative[0]?.endsWith('_objective')) return `${relative[0]}_${relative[1] || 'custom'}`;
+    if (relative[0]?.endsWith('_tactics')) return `${relative[0]}_${relative[1] || 'custom'}`;
+  }
+  return relative.join('_');
+}
+
+function draftInputForApi(step, draft) {
+  const input = JSON.parse(JSON.stringify(draft?.input || {}));
+  if (step === 'background' && draft?.auxiliary?.location_query) input.location_query = draft.auxiliary.location_query;
+  return input;
+}
+
+function renderDraftSaveStatus() {
+  const element = document.getElementById('draft-save-status');
+  if (!element || App.view !== 'steps') return;
+  element.textContent = App.draftRuntime[App.step]?.status || '';
+}
+
+function renderGlobalDraftStatus() {
+  const element = document.getElementById('draft-global-status');
+  if (!element || !App.current) return;
+  const dirty = STEP_ORDER.slice(0, 3).filter((step) => App.drafts[step]?.dirty || App.draftRuntime[step]?.changed);
+  element.textContent = dirty.length ? `${dirty.map((step) => STEP_NAMES[step]).join('、')}有未提交修改` : '';
+}
+
+function focusFormField(name) {
+  const control = document.querySelector(`[name="${CSS.escape(name)}"]`);
+  control?.focus();
+}
+
+function requestId(prefix) {
+  if (window.crypto?.randomUUID) return `${prefix}-${window.crypto.randomUUID()}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function selectField(name, label, options, selectedValue, labels = {}, allowEmpty = true) {
   const availableOptions = withSavedOptions(options, selectedValue ? [selectedValue] : []);
   return `<div class="field"><label for="${name}">${label}</label><select id="${name}" name="${name}">
+    ${allowEmpty ? `<option value="" ${selectedValue ? '' : 'selected'}>请选择 / 待补充</option>` : ''}
     ${availableOptions.map((option) => `<option value="${escapeAttr(option)}" ${option === selectedValue ? 'selected' : ''}>${escapeHtml(labels[option] || option)}</option>`).join('')}
   </select></div>`;
 }
@@ -1364,7 +2327,10 @@ function uniqueValues(values) {
 
 function bindCustomRemovers(control) {
   control.querySelectorAll('.custom-remove').forEach((button) => {
-    button.onclick = () => button.closest('.custom-item').remove();
+    button.onclick = () => {
+      button.closest('.custom-item').remove();
+      markCustomControlTouched(control.dataset.name);
+    };
   });
 }
 
@@ -1385,10 +2351,6 @@ function validationMessage(body) {
 function localizedError(body, fallback = '操作失败，请稍后重试') {
   const code = body?.error?.code;
   return ERROR_MESSAGES[code] || validationMessage(body) || fallback;
-}
-
-function sourceName(value) {
-  return SOURCE_NAMES[value] || (value ? String(value) : '知识来源');
 }
 
 function escapeHtml(value) {

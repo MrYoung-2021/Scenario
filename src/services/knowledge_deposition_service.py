@@ -3,19 +3,28 @@
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
+from collections.abc import Callable
 import hashlib
 import json
 import logging
-from collections.abc import Awaitable, Callable
 from pathlib import Path
+import time
 from typing import Any, Protocol
 
 from pydantic import BaseModel
 
 from schemas.retrieval import DepositionJob, StructuredKnowledgeEntry
 from services.knowledge_promotion_service import KnowledgePromotionService
+from utils.logger import bind_log_context, get_logger, log_event
 
-logger = logging.getLogger("ScenarioAgent")
+logger = get_logger(__name__)
+
+
+def _job_key(job: DepositionJob) -> str:
+    return hashlib.sha256(
+        f"{job.mode}|{job.category}|{job.side}|{job.scope}|{job.content.strip().casefold()}".encode("utf-8")
+    ).hexdigest()
 
 
 class JobSummarizer(Protocol):
@@ -32,9 +41,9 @@ class AIKnowledgeSummarizer:
     async def summarize(self, job: DepositionJob) -> list[StructuredKnowledgeEntry]:
         model = self.model
         if model is None:
-            from models.factory import mini_model
+            from models.factory import get_model
 
-            model = mini_model
+            model = get_model("mini_model")
         if model is None:
             raise RuntimeError("知识沉淀总结模型未配置")
         prompt = (
@@ -81,12 +90,17 @@ class KnowledgeDepositionWorker:
         queue_size: int = 100,
         worker_count: int = 2,
         max_summary_entries: int = 8,
+        error_traceback_window_seconds: float = 60.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.promoter = promoter
         self.summarizer = summarizer
         self.queue: asyncio.Queue[DepositionJob | None] = asyncio.Queue(maxsize=max(1, queue_size))
         self.worker_count = max(1, worker_count)
         self.max_summary_entries = max(1, max_summary_entries)
+        self.error_traceback_window_seconds = max(0.0, error_traceback_window_seconds)
+        self._clock = clock
+        self._error_throttle: OrderedDict[tuple[str, str], tuple[float, int]] = OrderedDict()
         self._tasks: list[asyncio.Task[None]] = []
         self._keys: set[str] = set()
         self._accepting = False
@@ -99,22 +113,105 @@ class KnowledgeDepositionWorker:
 
     def dispatch(self, job: DepositionJob) -> bool:
         if not self._accepting:
-            logger.info("event=knowledge_deposition_dropped reason=worker_not_started category=%s", job.category)
+            log_event(
+                logger,
+                logging.INFO,
+                "knowledge_deposition_dropped",
+                reason="worker_not_started",
+                category=job.category,
+                request_id=job.request_id,
+                scenario_id=job.scenario_id,
+            )
             return False
-        key = hashlib.sha256(
-            f"{job.mode}|{job.category}|{job.side}|{job.scope}|{job.content.strip().casefold()}".encode("utf-8")
-        ).hexdigest()
+        key = _job_key(job)
         if key in self._keys:
-            logger.info("event=knowledge_deposition_duplicate category=%s side=%s scope=%s", job.category, job.side, job.scope)
+            log_event(
+                logger,
+                logging.INFO,
+                "knowledge_deposition_duplicate",
+                category=job.category,
+                side=job.side,
+                scope=job.scope,
+                request_id=job.request_id,
+                scenario_id=job.scenario_id,
+            )
             return False
         try:
             self.queue.put_nowait(job)
         except asyncio.QueueFull:
-            logger.warning("event=knowledge_deposition_dropped reason=queue_full category=%s side=%s scope=%s", job.category, job.side, job.scope)
+            log_event(
+                logger,
+                logging.WARNING,
+                "knowledge_deposition_dropped",
+                reason="queue_full",
+                category=job.category,
+                side=job.side,
+                scope=job.scope,
+                request_id=job.request_id,
+                scenario_id=job.scenario_id,
+            )
             return False
         self._keys.add(key)
-        logger.info("event=knowledge_deposition_enqueued category=%s side=%s scope=%s mode=%s queue_depth=%s", job.category, job.side, job.scope, job.mode, self.queue.qsize())
+        log_event(
+            logger,
+            logging.INFO,
+            "knowledge_deposition_enqueued",
+            category=job.category,
+            side=job.side,
+            scope=job.scope,
+            mode=job.mode,
+            queue_depth=self.queue.qsize(),
+            request_id=job.request_id,
+            scenario_id=job.scenario_id,
+        )
         return True
+
+    def _log_job_failure(self, job: DepositionJob | None, exc: Exception) -> None:
+        error_type = type(exc).__name__
+        summary = str(exc).splitlines()[0][:200] if str(exc) else ""
+        key = (error_type, summary)
+        now = self._clock()
+        entry = self._error_throttle.get(key)
+        category = getattr(job, "category", "unknown")
+        side = getattr(job, "side", "unknown")
+        scope = getattr(job, "scope", "unknown")
+
+        if entry is not None and (now - entry[0]) < self.error_traceback_window_seconds:
+            suppressed_count = entry[1] + 1
+            self._error_throttle[key] = (entry[0], suppressed_count)
+            self._error_throttle.move_to_end(key)
+            log_event(
+                logger,
+                logging.ERROR,
+                "knowledge_deposition_failed",
+                exc_info=False,
+                category=category,
+                side=side,
+                scope=scope,
+                error_type=error_type,
+                error_message=summary,
+                traceback_suppressed=True,
+                suppressed_count=suppressed_count,
+            )
+            return
+
+        previous_suppressed = entry[1] if entry is not None else 0
+        self._error_throttle[key] = (now, 0)
+        self._error_throttle.move_to_end(key)
+        while len(self._error_throttle) > 128:
+            self._error_throttle.popitem(last=False)
+        log_event(
+            logger,
+            logging.ERROR,
+            "knowledge_deposition_failed",
+            exc_info=True,
+            category=category,
+            side=side,
+            scope=scope,
+            error_type=error_type,
+            error_message=summary,
+            suppressed_since_last=previous_suppressed if previous_suppressed else None,
+        )
 
     async def _run(self) -> None:
         while True:
@@ -122,10 +219,14 @@ class KnowledgeDepositionWorker:
             try:
                 if job is None:
                     return
-                await self._process(job)
-            except Exception:
-                logger.exception("event=knowledge_deposition_failed category=%s side=%s scope=%s", getattr(job, "category", "unknown"), getattr(job, "side", "unknown"), getattr(job, "scope", "unknown"))
+                with bind_log_context(request_id=job.request_id, scenario_id=job.scenario_id):
+                    try:
+                        await self._process(job)
+                    except Exception as exc:
+                        self._log_job_failure(job, exc)
             finally:
+                if job is not None:
+                    self._keys.discard(_job_key(job))
                 self.queue.task_done()
 
     async def _process(self, job: DepositionJob) -> None:
@@ -149,28 +250,38 @@ class KnowledgeDepositionWorker:
                 "context_hash": job.context_hash,
             },
         )
-        logger.info("event=knowledge_deposition_succeeded category=%s side=%s scope=%s mode=%s entries=%s", job.category, job.side, job.scope, job.mode, len(results))
+        log_event(
+            logger,
+            logging.INFO,
+            "knowledge_deposition_succeeded",
+            category=job.category,
+            side=job.side,
+            scope=job.scope,
+            mode=job.mode,
+            entries=len(results),
+        )
 
     async def stop(self, timeout_seconds: float = 10.0) -> None:
         self._accepting = False
         if not self._tasks:
             return
-        timed_out = False
         try:
             await asyncio.wait_for(self.queue.join(), timeout=max(0.1, timeout_seconds))
         except asyncio.TimeoutError:
-            timed_out = True
-            logger.warning("event=knowledge_deposition_shutdown_timeout queue_depth=%s", self.queue.qsize())
-        if timed_out:
+            log_event(
+                logger,
+                logging.WARNING,
+                "knowledge_deposition_shutdown_timeout",
+                queue_depth=self.queue.qsize(),
+            )
+        finally:
+            # join 成功后消费者都在等待；取消等待不依赖队列容量。
+            # 超时时同样回收消费者和未执行任务，允许后续重新启动。
             for task in self._tasks:
                 task.cancel()
             await asyncio.gather(*self._tasks, return_exceptions=True)
             self._tasks.clear()
-            return
-        for _ in self._tasks:
-            try:
-                self.queue.put_nowait(None)
-            except asyncio.QueueFull:
-                break
-        await asyncio.gather(*self._tasks, return_exceptions=True)
-        self._tasks.clear()
+            while not self.queue.empty():
+                self.queue.get_nowait()
+                self.queue.task_done()
+            self._keys.clear()

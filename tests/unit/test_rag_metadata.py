@@ -66,22 +66,6 @@ async def test_rag_serializes_relevance_score_and_metadata_filter() -> None:
     assert result[0].verified is True
 
 
-def test_rag_uses_configured_text_splitter_for_long_content() -> None:
-    class AddStore:
-        def add_texts(self, texts, *, metadatas, ids):
-            self.texts = texts
-            return ids
-
-    store = AddStore()
-    rag = RAG(vector_store=store, embeddings=object())
-    rag.text_splitter = type("Splitter", (), {"split_text": lambda self, text: ["one", "two"]})()
-
-    ids = rag.add_text("x" * 2100, "expert")
-
-    assert store.texts == ["one", "two"]
-    assert len(set(ids)) == 2
-
-
 def test_write_similarity_check_is_scoped_and_returned_in_metadata() -> None:
     store = FakeWriteVectorStore()
     rag = RAG(vector_store=store, embeddings=object())
@@ -100,3 +84,60 @@ def test_text_ids_are_isolated_by_knowledge_base() -> None:
 
     assert rag.get_text_id("same content", "expert") != rag.get_text_id("same content", "task")
 
+
+@pytest.mark.asyncio
+async def test_sync_and_async_writes_preserve_identical_chunks_ids_and_review_metadata():
+    class Store(FakeWriteVectorStore):
+        def add_texts(self, texts, *, metadatas, ids):
+            self.written = (texts, metadatas, ids)
+
+        async def asimilarity_search_with_relevance_scores(self, *args, **kwargs):
+            return self.similarity_search_with_relevance_scores(*args, **kwargs)
+
+        async def aadd_texts(self, *args, **kwargs):
+            self.add_texts(*args, **kwargs)
+
+    synchronous, asynchronous = Store(), Store()
+    metadata = {"source": "unified", "source_id": "revision:chunk", "verified": True,
+                "content_hash": "original-hash", "side": "red", "created_at": "fixed-time"}
+    sync_metadata, async_metadata = dict(metadata), dict(metadata)
+    text = "知识正文。" * 600
+    sync_ids = RAG(vector_store=synchronous, embeddings=object()).add_text(text, "task", sync_metadata)
+    async_ids = await RAG(vector_store=asynchronous, embeddings=object()).aadd_text(text, "task", async_metadata)
+    assert sync_ids == async_ids and len(sync_ids) > 1
+    assert synchronous.written == asynchronous.written
+    assert sync_metadata == async_metadata
+    assert all(sync_metadata[key] == value for key, value in metadata.items())
+    assert sync_metadata["category"] == "task" and sync_metadata["similarity_warning"] is True
+
+
+class VectorStore:
+    def __init__(self, present=True, fail=False):
+        self.present = present
+        self.fail = fail
+        self.delete_calls = []
+
+    def get(self, ids, include):
+        return {"ids": ids if self.present else []}
+
+    async def adelete(self, ids):
+        self.delete_calls.append(ids)
+        if self.fail:
+            raise RuntimeError("delete failed")
+        self.present = False
+
+
+@pytest.mark.asyncio
+async def test_rag_delete_checks_existence_before_and_after() -> None:
+    vector = VectorStore()
+    rag = RAG(vector_store=vector, embeddings=object())
+    assert await rag.adelete_text_by_id("entry") is True
+    assert vector.delete_calls == [["entry"]]
+    assert await rag.adelete_text_by_id("entry") is False
+    assert vector.delete_calls == [["entry"]]
+
+
+@pytest.mark.asyncio
+async def test_rag_delete_exception_returns_false() -> None:
+    rag = RAG(vector_store=VectorStore(fail=True), embeddings=object())
+    assert await rag.adelete_text_by_id("entry") is False

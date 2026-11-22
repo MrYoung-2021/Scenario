@@ -1,0 +1,9 @@
+中文输出配置适用于首次抽取和补充抽取中的全部自然语言字段：
+- 实体名称（entity_name，JSON模式的name）使用中文；关系起点与终点名称（source_entity/target_entity，JSON模式的source/target）与对应实体名称完全一致。
+- 实体类型（entity_type，JSON模式的type）必须选择下面列出的中文类型值，而不是括号中的英文代号；没有合适类型时使用“其他”，缺失类型使用“未知”。
+- 实体描述（entity_description/description）、关系关键词（relationship_keywords/keywords，即关系展示标签）、关系描述（relationship_description/description）使用中文。
+- 名称保持前后一致；有通行中文译名的术语优先采用中文。缺少可靠译名的专有名称、型号和缩写可保留原文；不改变数字、参数、来源引用或ID。
+- 以上要求适用于文本分隔符模式和JSON模式；保留原生entity/relation标记、JSON键名、分隔符及完成标记，不改变输出结构。
+
+可选实体类型（括号中仅为原类型的对应说明，不是输出值）：
+{entity_types}

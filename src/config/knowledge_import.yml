@@ -1,0 +1,141 @@
+enabled: true
+# 统一导入、旧 LightRAG 与只读图谱共用的语言和类型指引。
+lightrag_language: Chinese
+lightrag_entity_types_zh:
+  person: 人物
+  creature: 生物
+  organization: 组织
+  location: 地点
+  event: 事件
+  concept: 概念
+  method: 方法
+  content: 内容
+  data: 数据
+  artifact: 人工制品
+  naturalobject: 自然物体
+  other: 其他
+  unknown: 未知
+max_files: 20
+max_batch_bytes: 1073741824
+file_bytes:
+  .md: 33554432
+  .markdown: 33554432
+  .pdf: 536870912
+  .docx: 67108864
+max_pdf_pages: 1500
+max_batch_pages: 5000
+max_text_characters: 5000000
+max_batch_characters: 20000000
+max_chunks: 10000
+max_batch_chunks: 30000
+queue_depth: 20
+chunk_tokens: 1200
+chunk_max_tokens: 1200
+# Prefer complete paragraphs, then complete sentences; never split by character.
+# A single sentence above chunk_max_tokens is rejected, not truncated.
+chunk_overlap: 0
+# 新批次在分类前完成最终分块；此开关仅为旧批次兼容保留。
+chunk_packing:
+  enabled: false
+  version: classified-adjacent-v1
+  target_tokens: 900
+  max_tokens: 1000
+parser_version: body-with-heading-context-v2
+chunker_version: final-structure-v3
+classifier_version: rules-prototypes-v2
+classification_threshold: 0.80
+classification_concurrency: 2
+classification_semantic:
+  enabled: true
+  prototype_version: bilingual-v1
+  temperature: 0.1
+  rule_weight: 0.3
+  min_similarity: 0.50
+  min_similarity_margin: 0.05
+  min_score: 0.55
+  min_margin: 0.10
+  override_similarity: 0.60
+  override_similarity_margin: 0.10
+  override_score: 0.65
+  override_margin: 0.20
+  timeout: 60
+  prototypes:
+    environment:
+      - 地理地形、气候气象、水文海况和自然作战条件。
+      - 山脉河流和道路影响通行，降水与能见度影响观察。
+      - Terrain, climate, hydrology and natural conditions of the operational area.
+      - Mountains restrict movement; precipitation and visibility affect observation.
+    formation:
+      - 部队编制编成、组织隶属、人员和兵力配置。
+      - 某旅下辖三个营，每营设若干连，各单位按指挥关系编组。
+      - Force structure, order of battle, subordinate units and personnel organization.
+      - The brigade contains three battalions with companies under their command.
+    weapon:
+      - 武器装备平台的技术性能、射程口径、载荷和弹药特性。
+      - 该装备搭载探测系统，说明其动力、射程和弹药参数。
+      - Weapons, equipment platforms, technical specifications, ammunition and payloads.
+      - The platform carries sensors; its firing range and ammunition are specified.
+    task:
+      - 作战任务目标、行动流程、战术战法、指挥协同和保障。
+      - 各单位依次完成侦察、部署、支援与撤收，并协调行动。
+      - Combat missions, objectives, tactics, operational procedures and coordination.
+      - Units conduct reconnaissance, deployment and support in a coordinated sequence.
+    red:
+      - 资料主体属于中国、中国军队或中国制造的装备。
+      - 明确以红方部队为行动或所属主体。
+      - The subject belongs to China or the Chinese armed forces.
+      - Red forces are the explicit subject of this scenario.
+    blue:
+      - 资料主体属于外国及其军队、组织或装备。
+      - 明确以蓝方部队为行动或所属主体。
+      - The subject belongs to foreign armed forces or foreign equipment.
+      - Blue forces are the explicit subject of this scenario.
+    shared:
+      - 不限定国家或阵营、双方均适用的通用定义、原理或方法。
+      - 这一通用方法对各方均适用，不涉及特定所属主体。
+      - General definitions, principles and methods applicable to all sides.
+      - This side-independent method applies equally to both sides.
+# Native LightRAG prompts, parsing, gleaning, merge and cache behavior.
+extraction_version: lightrag-native-1.5.7-v1
+classification_rules:
+  category_min_score: 3
+  category_min_margin: 2
+  category_keywords:
+    environment:
+      strong: [地形, 地貌, 气候, 气象, 水文, 能见度, 海况, 海拔, 地质, 植被, terrain, topography, climate, meteorology, hydrology, visibility,
+        landform, landforms, sea state, elevation, altitude, geology, vegetation]
+      weak: [环境, 天气, 温度, 降水, 风速, 地理, environment, weather, geography, temperature, precipitation, wind speed]
+    formation:
+      strong: [编制, 编成, 编组, 作战序列, 隶属, 组织结构, 兵力配置, order of battle, organizational structure, force structure, formation,
+        formations, organisation structure, organisational structure, command structure, unit organization, unit organisation]
+      weak: [部队, 兵力, 梯队, 建制, 人员, 营级, 旅级, 营部, 旅部, division, brigade, battalion, personnel,
+        divisions, brigades, battalions, regiment, regiments, echelon, echelons, troops, subordinate units]
+    weapon:
+      strong: [武器装备, 性能参数, 射程, 口径, 弹药, 导弹, 雷达, 火炮, 坦克, 战斗机, weapon, missile, radar, artillery, ammunition, caliber,
+        weapons, missiles, radars, calibre, tank, tanks, fighter aircraft, fighter jet, fighter jets, warhead, warheads, firing range]
+      weak: [装备, 武器, 性能, 射速, 载荷, equipment, specification, range, payload,
+        specifications, ranges, payloads, rate of fire, performance]
+    task:
+      strong: [作战任务, 作战行动, 作战目标, 任务流程, 战术, 战法, 进攻, 防御, 火力打击, 指挥控制, combat mission, operation plan, tactics, offensive, defensive, command and control,
+        combat missions, combat operation, combat operations, operation plans, operational plan, operational plans, tactic,
+        fire support, fire strike, fire strikes, air defense, air defence, mission workflow]
+      weak: [任务, 目标, 行动, 侦察, 打击, 协同, 保障, mission, task, objective, reconnaissance,
+        missions, tasks, objectives, coordination, logistics, strike, strikes]
+  # Only explicit ownership/subjects are evidence; absence of a country is not shared.
+  red_terms: [中华人民共和国, 中国, 中国人民解放军, 解放军, 中国军队, 中国人民武装警察, 中国海军, 中国空军, 中国陆军, 中国火箭军, 中方, 中军, 中国制造, China, Chinese, PRC, PLA,
+    "People's Republic of China", "People's Liberation Army", "People's Armed Police"]
+  blue_terms: [美国, 美军, 美国陆军, 美国海军, 美国空军, 英国, 英军, 法国, 法军, 德国, 德军, 日本, 日军, 俄罗斯, 俄军, 乌克兰, 乌军, 印度, 印军, 韩国, 韩军, 朝鲜, 澳大利亚, 加拿大, 以色列, 伊朗, 巴基斯坦, 越南, 菲律宾, 土耳其, 意大利, 西班牙, 北约, 外军, 外国, 美制, 俄制, 英制, 法制, 德制, United States, U.S., US Army, US Navy, US Air Force, American, British, UK, French, German, Japanese, Russian, Ukrainian, Indian, NATO, Israel, Israeli, Iranian, Australian, Canadian, Pakistani, Vietnamese, South Korea, North Korea,
+    USA, U.S.A., United Kingdom, France, Germany, Japan, Russia, Ukraine, India, Iran, Australia, Canada, Pakistan, Vietnam,
+    Philippines, Philippine, Filipino, Turkey, Turkish, Italy, Italian, Spain, Spanish, South Korean, North Korean, foreign forces, foreign military]
+  red_roles: [红方, 红军, red force, red side, red forces]
+  blue_roles: [蓝方, 蓝军, blue force, blue side, blue forces]
+  shared_terms: [通用, 不限阵营, 不区分阵营, 各国通用, 双方通用, general principle, universal principle, side independent,
+    general principles, universal principles, applicable to all sides, common to all sides]
+parse_timeout: 1800
+parse_unit_timeout: 60
+parse_memory_bytes: 2147483648
+# 单个索引文件读取预算（1024 MiB），与 knowledge_graph.yml 的 max_file_bytes 保持一致。
+index_file_bytes: 1073741824
+draft_retention_days: 7
+recovery_retention_days: 30
+published_versions_retained: 3

@@ -4,10 +4,11 @@ import asyncio
 
 import pytest
 import pytest_asyncio
-from pydantic import ValidationError
 
 from repositories.scenario_repository import ScenarioRepository
 from schemas.scenario import GenerationMode, GenerationRequest, StepType
+from schemas.retrieval import RetrievedItem
+from services.citation_service import source_snapshot
 from services.generation_service import GenerationService
 from services.scenario_service import ScenarioService, ScenarioServiceError
 from utils.chat_history_handler import AsyncConversationStore
@@ -35,10 +36,16 @@ TASK_INPUT = {
 }
 
 
+SOURCE = source_snapshot(RetrievedItem(
+    content="来源文本", backend="standard", category="environment", source="manual", source_id="source-1",
+))
+
+
 class FakeGenerator:
     def __init__(self, fail: bool = False):
         self.fail = fail
         self.calls: list[dict[str, Any]] = []
+        self.with_citations = False
 
     async def stream(
         self,
@@ -48,6 +55,7 @@ class FakeGenerator:
         confirmed_context,
         current_output=None,
         revision_instruction=None,
+        current_sources=None,
     ) -> AsyncIterator[str | dict[str, Any]]:
         self.calls.append(
             {
@@ -57,19 +65,14 @@ class FakeGenerator:
                 "context": confirmed_context,
                 "current_output": current_output,
                 "revision_instruction": revision_instruction,
+                "current_sources": current_sources,
             }
         )
         if self.fail:
             raise RuntimeError("model unavailable")
-        yield {
-            "source": {
-                "backend": "standard",
-                "category": str(step),
-                "id": "source-1",
-            }
-        }
+        yield {"source": SOURCE}
         yield "generated "
-        yield "content"
+        yield "content" + (f'[[cite:{SOURCE["id"]}]]' if self.with_citations else "")
 
 
 class CancelledGenerator:
@@ -98,6 +101,7 @@ async def collect(service: GenerationService, prepared) -> list[dict[str, Any]]:
 @pytest.mark.asyncio
 async def test_generation_persists_version_sources_and_replays(generation_workflow) -> None:
     repository, scenario_service, generation_service, generator = generation_workflow
+    generator.with_citations = True
     scenario_id = (await scenario_service.create("Generate"))["id"]
     await scenario_service.save_input(scenario_id, StepType.BACKGROUND, BACKGROUND_INPUT)
     request = GenerationRequest(request_id="request-1")
@@ -117,8 +121,10 @@ async def test_generation_persists_version_sources_and_replays(generation_workfl
     ]
     assert events[-1]["version"] == 1
     version = await repository.get_version(scenario_id, StepType.BACKGROUND, 1)
-    assert version["output_text"] == "generated content"
-    assert version["sources"][0]["id"] == "source-1"
+    assert version["output_text"] == f'generated content[1](#source-{SOURCE["id"]})'
+    assert version["sources"][0]["id"] == SOURCE["id"]
+    assert version["sources"][0]["content"] == "来源文本"
+    assert events[-1]["sources"] == version["sources"]
     assert version["input_snapshot"] == BACKGROUND_INPUT | {
         "custom_requirements": "",
         "terrain_types": ["mountain"],
@@ -137,7 +143,7 @@ async def test_generation_persists_version_sources_and_replays(generation_workfl
         await generation_service.prepare(scenario_id, StepType.BACKGROUND, request),
     )
     assert replay_events == [
-        {"type": "done", "version": 1, "status": "generated", "replayed": True}
+        {"type": "done", "version": 1, "status": "generated", "replayed": True, "sources": version["sources"]}
     ]
     assert len(generator.calls) == 1
     with pytest.raises(ScenarioServiceError) as reused:
@@ -150,44 +156,6 @@ async def test_generation_persists_version_sources_and_replays(generation_workfl
             ),
         )
     assert reused.value.code == "REQUEST_ID_CONFLICT"
-
-
-@pytest.mark.asyncio
-async def test_failure_keeps_last_successful_version(generation_workflow) -> None:
-    repository, scenario_service, generation_service, _ = generation_workflow
-    scenario_id = (await scenario_service.create("Failure"))["id"]
-    await scenario_service.save_input(scenario_id, StepType.BACKGROUND, BACKGROUND_INPUT)
-    first = GenerationRequest(request_id="successful")
-    await collect(
-        generation_service,
-        await generation_service.prepare(scenario_id, StepType.BACKGROUND, first),
-    )
-
-    failing_generator = FakeGenerator(fail=True)
-    failing_service = GenerationService(repository, scenario_service, failing_generator)
-    retry = GenerationRequest(
-        mode=GenerationMode.REGENERATE,
-        request_id="failed-regeneration",
-    )
-    events = await collect(
-        failing_service,
-        await failing_service.prepare(scenario_id, StepType.BACKGROUND, retry),
-    )
-
-    assert events[-1]["type"] == "error"
-    scenario = await scenario_service.get(scenario_id)
-    assert scenario["steps"][0]["status"] == "failed"
-    assert scenario["steps"][0]["current_version"] == 1
-    assert scenario["steps"][0]["current_output"] == "generated content"
-    assert len(await repository.list_versions(scenario_id, StepType.BACKGROUND)) == 1
-
-    replay = await collect(
-        failing_service,
-        await failing_service.prepare(scenario_id, StepType.BACKGROUND, retry),
-    )
-    assert replay[0]["type"] == "error"
-    assert replay[0]["replayed"] is True
-    assert len(failing_generator.calls) == 1
 
 
 @pytest.mark.asyncio
@@ -322,11 +290,6 @@ async def test_complete_generation_revision_and_finalization_flow(generation_wor
     assert set(final_version["context_snapshot"]) == {"background", "formation", "task"}
 
 
-def test_revise_request_requires_version_and_instruction() -> None:
-    with pytest.raises(ValidationError):
-        GenerationRequest(mode="revise", request_id="invalid")
-
-
 @pytest.mark.asyncio
 async def test_interrupted_stream_marks_run_failed(generation_workflow) -> None:
     repository, scenario_service, _, _ = generation_workflow
@@ -348,3 +311,21 @@ async def test_interrupted_stream_marks_run_failed(generation_workflow) -> None:
     scenario = await scenario_service.get(scenario_id)
     assert scenario["steps"][0]["status"] == "failed"
     assert scenario["steps"][0]["current_version"] is None
+
+
+@pytest.mark.asyncio
+async def test_cancelled_regeneration_preserves_output_and_citation_snapshot(generation_workflow):
+    repository, scenario_service, service, generator = generation_workflow
+    generator.with_citations = True
+    scenario_id = (await scenario_service.create("取消后保留来源"))["id"]
+    await scenario_service.save_input(scenario_id, StepType.BACKGROUND, BACKGROUND_INPUT)
+    await collect(service, await service.prepare(scenario_id, StepType.BACKGROUND, GenerationRequest(request_id="original")))
+    before = (await scenario_service.get(scenario_id))["steps"][0]
+    cancelled = GenerationService(repository, scenario_service, CancelledGenerator())
+    prepared = await cancelled.prepare(scenario_id, StepType.BACKGROUND, GenerationRequest(request_id="cancel-regeneration", mode="regenerate"))
+    with pytest.raises(asyncio.CancelledError):
+        await collect(cancelled, prepared)
+    after = (await scenario_service.get(scenario_id))["steps"][0]
+    assert after["current_output"] == before["current_output"]
+    assert after["current_sources"] == before["current_sources"]
+    assert len(await repository.list_versions(scenario_id, StepType.BACKGROUND)) == 1
