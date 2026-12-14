@@ -1,9 +1,9 @@
 # Scenario 三阶段递进创新点研究与实验准备说明书
 
-> - **文档性质**：学位论文 / 学术论文研发与实验设计准备规范
-> - **更新日期**：2026-11-28
+> - **文档性质**：学位论文 / 学术论文研发与实验设计准备规范（融合评审纠偏升级版）
+> - **更新日期**：2026-12-14（基于 2026-11-28 原稿，吸收 [选题评审与研究方案](THESIS_EVIDENCE_REVISION_PLAN.md) 的方法学纠偏、查新补盲与实验协议升级）
 > - **基准仓库状态**：统一知识库已发布版本 `rev_208952193cb14e18bd412e6c57d862a6`、四步可溯源想定工作流与异步知识沉淀链路已上线
-> - **学术诚信与边界声明**：本文档严格区分 **（A）仓库已实现的工程底座与只读实测库存统计**、**（B）前期离线诊断/探针预实验现象** 与 **（C）拟新增的形式化算法及待执行的正式盲测实验**。未执行的正式对照实验在本文中仅定义评测协议、基线与指标，不预填未经盲测验证的结论。
+> - **学术诚信与边界声明**：本文档严格区分 **（A）仓库已实现的工程底座与只读实测库存统计**、**（B）前期离线诊断/探针预实验现象** 与 **（C）拟新增的形式化算法及待执行的正式盲测实验**。文中提及的前期库存或诊断数字（如 1,821 块、15.49%、60.63%、约 37%–47% 等）仅属前期只读库存统计或离线探针观察，**不等同于人工双盲金标准或线上生产错误率**；所有未执行的正式对照实验、延迟指标与单调性目标均作为**待检验假设**，绝不预填未经盲测验证的结论。
 
 ---
 
@@ -12,9 +12,9 @@
 1. [总体定位、核心科学问题与三阶段闭环架构](#1-总体定位核心科学问题与三阶段闭环架构)
 2. [项目真实数据资产与现有代码底座盘点](#2-项目真实数据资产与现有代码底座盘点)
 3. [创新点一（建库层）：结构保持分块与主语约束—共识保留选择性混合分类方法（CP-DCH）](#3-创新点一建库层结构保持分块与主语约束共识保留选择性混合分类方法cp-dch)
-4. [创新点二（检索层）：面向共享图谱的作用域安全纯度加权图传播与需求感知分级检索方法（SP-PPR）](#4-创新点二检索层面向共享图谱的作用域安全纯度加权图传播与需求感知分级检索方法sp-ppr)
-5. [创新点三（使用与演化层）：基于四元证据—约束依赖图的分层核验、局部单调修复与闭环沉淀方法（EC-DVR）](#5-创新点三使用与演化层基于四元证据约束依赖图的分层核验局部单调修复与闭环沉淀方法ec-dvr)
-6. [全链路递进验证、方法学防泄漏准则与审稿人高频质疑预案](#6-全链路递进验证方法学防泄漏准则与审稿人高频质疑预案)
+4. [创新点二（检索层）：面向共享图谱的作用域合规纯度加权图传播与需求感知分级检索方法（SP-PPR）](#4-创新点二检索层面向共享图谱的作用域合规纯度加权图传播与需求感知分级检索方法sp-ppr)
+5. [创新点三（使用与演化层）：基于双路证据—约束依赖图的分层核验、四动作选择性修订与受控沉淀方法（EC-DVR）](#5-创新点三使用与演化层基于双路证据约束依赖图的分层核验四动作选择性修订与受控沉淀方法ec-dvr)
+6. [全链路归因与递进验证、方法学防泄漏准则与审稿人高频质疑预案](#6-全链路归因与递进验证方法学防泄漏准则与审稿人高频质疑预案)
 7. [分阶段研发与实验推进路线图](#7-分阶段研发与实验推进路线图)
 8. [核心参考文献库（已核验题录与引用角色）](#8-核心参考文献库已核验题录与引用角色)
 
@@ -25,51 +25,53 @@
 ### 1.1 建议论文题目
 
 * **硕士/博士学位论文（完整三点体系）**：
-  - 主推题目：**《面向多阶段军事想定生成的领域知识作用域治理、受控图谱检索与跨阶段一致性修复方法研究》**
-  - 备选题目：**《可溯源军事想定生成中的细粒度知识建库、安全图谱检索与依赖驱动演化方法研究》**
+  - 主推题目：**《面向多阶段方案文档生成的知识作用域治理、受控图谱检索与选择性修订方法研究》**（或聚焦应用域：**《面向多阶段军事想定生成的领域知识作用域治理、受控图谱检索与选择性修订方法研究》**）
+  - 备选题目：**《可溯源多阶段想定生成中的细粒度知识建库、受控图谱检索与证据变更选择性修订研究》**
 * **单篇期刊 / 会议小论文拆分建议**：
-  - **小论文一（聚焦“建库 + 检索”，偏 IR / RAG 方向）**：*Scope-Safe Knowledge Governance and Purity-Weighted Graph Retrieval for Adversarial Domain RAG*（点一 `CP-DCH` + 点二 `SP-PPR`）
-  - **小论文二（聚焦“检索 + 多步使用”，偏 NLP / Agent 方向）**：*Evidence-Constraint Dependency Verification and Minimal Monotonic Repair for Multi-Stage Scenario Generation*（点二 `SP-PPR` + 点三 `EC-DVR`）
+  - **小论文一（聚焦“建库 + 检索”，偏 IR / RAG 方向）**：*Scope-Governed Knowledge Ingestion and Purity-Weighted Graph Retrieval for Adversarial Domain RAG*（点一 `CP-DCH` + 点二 `SP-PPR`）
+  - **小论文二（聚焦“多阶段文档约束与证据变更选择性修订”，偏 NLP / SE / Agent 方向，主推优先投稿）**：*Impact Analysis and Selective Revision under Requirement and Evidence Changes for Multi-Stage Plan Documents*（点三 `EC-DVR` 为核心，点二缺证补检为支撑模块）
 
-### 1.2 全文统一核心科学矛盾（防止“工程模块流水账”的总纲）
+### 1.2 研究对象边界与全文统一核心科学矛盾（防止“工程模块流水账”的总纲）
 
-军事想定智能生成不同于单轮开放域问答，它同时具备 **红蓝强对抗隔离要求**、**跨文献多实体协同推理需求** 与 **“背景 → 编成 → 任务 → 定稿”多阶段强约束状态依赖**。将“大模型 + 知识图谱 + 检索增强生成（GraphRAG）”落地于该场景时，全生命周期存在三重紧密耦合的科学矛盾：
+**研究对象的一般化抽象（不局限于军事领域）**：本文以军事想定（`背景 → 编成 → 任务 → 定稿`）作为高对抗、强约束的典型验证场景，但研究对象在学术上抽象为**“有前序确认、有外部依据、会被多次修订的多阶段方案文档”**（可自然迁移至会议筹备方案、软件版本发布方案、应急预案等通用场景）：其中已确认输入定义“任务要做什么”，带适用条件的外部资料描述“在何种条件下什么成立”，后续章节复用前文并结合二者推出新结论。同时明确边界：**“资料描述谁、资料适用于谁、谁有权读取资料、资料是否支持某句话”是四个不同问题**；项目中的 `side` 属于检索语义作用域标签，**不能直接充当用户访问控制（ACL）授权真值**，本文不主张通用安全访问控制。
 
-1. **建库层的“共享建图 vs. 细粒度归属失真”矛盾**：多学科、红蓝分库（如项目早期的“旧七库”）导致跨领域实体割裂与高昂运维开销；合为单一统一库后，单篇文献内部常跨要素类别或引述敌方战法（实测占 15.49%）。若不调用昂贵对话大模型逐块精标，仅靠普通向量原型分类会发生 60.63% 的“敌我主宾反转”，而未校准的静态融合阈值又会引发“规则湮灭效应”。**若上游块级作用域标签失真，下游一切安全隔离都将沦为“脏标签上的伪隔离”。**
-2. **检索层的“图谱多跳关联激活 vs. 跨阵营串扰与溯源丢失”矛盾**：统一图谱虽沉淀了丰富的实体与关系拓扑（本项目达 39,494 实体、72,792 边），但红蓝双方共享大量通用军事概念与枢纽节点（如“部队”“城市作战”“美国陆军”等）。直接执行原生图检索会产生约 37%–47% 的跨阵营/跨类别语料泄露，且合并后的节点摘要丢失了原文块定位，破坏流式引用契约；反之若退化为纯文本块向量检索，则使 917 MiB 实体与关系索引完全闲置，多实体协同查询召回严重受限。
-3. **使用与演化层的“多步受控演进 vs. 伪引用及级联重写破坏”矛盾**：即便检索提供了零串扰的原文证据块，生成模型在长文本多步推演中仍可能产生“形式合法但语义不蕴含/阵营错配”的伪引用，或违背前序已确认设定（如任务步调度编成步不存在的装备）；同时，当上游步骤输入微调时，传统的整步失效重写（`STALE` 全量重生成）不仅浪费大量 Token，还会破坏用户已审阅满意的无关段落，且未经核验的生成内容若直接回流沉淀会污染快检索层。
+将“大模型 + 知识图谱 + 检索增强生成（GraphRAG）”落地于此类多阶段强约束文档场景时，全生命周期存在三重紧密耦合的科学矛盾：
+
+1. **建库层的“共享建图 vs. 细粒度归属失真”矛盾**：多学科、多阵营分库（如项目早期的“旧七库”）导致跨领域实体割裂与高昂运维开销；合为单一统一库后，单篇文献内部常跨要素类别或引述敌方战法（前期离线诊断探针显示约 15.49% 的文本块存在跨界特征，具体比例待人工双盲金标准复核）。若不调用昂贵对话大模型逐块精标，仅靠普通向量原型分类在前期探针中表现出显著的“敌我主宾反转”风险（探针观察达 60.63%），而未校准的静态融合阈值则可能引发规则结论被抹除或低置信规则被错误放行。**上游块级作用域标签的质量，直接构成下游作用域检索是否可靠的数据底座（具体对下游的误差贡献将通过第 6 章的上限归因实验实证量化）。**
+2. **检索层的“图谱多跳关联激活 vs. 跨作用域串扰与溯源丢失”矛盾**：统一图谱虽沉淀了丰富的实体与关系拓扑（本项目达 39,494 实体、72,792 边），但红蓝双方共享大量通用军事概念与枢纽节点（如“部队”“城市作战”“美国陆军”等）。前期探针观察表明，直接执行无约束原生图检索会产生约 37%–47% 的跨阵营/跨类别语料混入，且合并后的节点摘要丢失了原文块定位，破坏流式引用契约；反之若仅依赖纯文本块向量检索，则实体与关系索引完全闲置，多实体协同查询与跨阶段条件检索召回受限；此外，分级检索仅按已审核条数停止，无法识别“同源改述重复计数”与“必填要素槽位偏科”。
+3. **使用与演化层的“多步受控演进 vs. 伪引用及变更后差异化修订”矛盾**：即便检索提供了标签合规的原文证据块，当前引用机制只校验编号存在性，**“编号有效、当时可追溯、现行适用、语义支持”四者尚未分离**，仍可能产生语义不蕴含或阵营错配的伪引用；更重要的是，当上游已确认要求变化或外部资料更新时，现有系统虽会将下游标为 `STALE` 并清除确认（同时保留历史正文供人工修订，而 `revise` 模式则向模型提供全文并返回整步完整文本），但缺乏细粒度的影响定位与动作区分——**同一条外部依据在不同出现位置可能需要截然不同的处理（历史回顾应保留、现行陈述仅需换引文、受影响推论必须改正文、依据缺失或冲突只能请人裁决）**。按来源批量替换会误改无关内容，整步重生成或人工从头复读成本高且易引入无关段落回归改动。
 
 ### 1.3 三阶段螺旋闭环架构与接口契约
 
-围绕 **“细粒度作用域契约（Scope Contract）与块级证据血缘（Provenance Lineage）”** 这一核心主线，三个创新点构成首尾咬合的闭环系统：
+围绕 **“细粒度作用域契约（Scope Contract）与块级证据血缘（Provenance Lineage）”** 这一核心主线，三个创新点构成首尾咬合的闭环系统（同时在实验设计上允许通过第 6 章的上限归因实验独立验证每一层的净收益与必要性）：
 
 ```mermaid
 flowchart TD
     subgraph S1["创新点一：建库层（铸造作用域契约与溯源底座）"]
-        A1["多源中英异构军事文献 (MD / PDF / DOCX)"] --> A2["结构保持预分块与跨阶段向量缓存 (heading_path 剥离 + 表头重复 + segments 定位)"]
-        A2 --> A3["主语子句剥离所有权硬约束 + 共识保留选择性混合分类 (CP-DCH)"]
+        A1["多源中英异构领域文献 (MD / PDF / DOCX)"] --> A2["结构保持预分块与跨阶段向量缓存 (heading_path 剥离 + 表头重复 + segments 定位)"]
+        A2 --> A3["主语子句剥离所有权硬约束 + 独立语义共识与全链选择性分类 (CP-DCH)"]
         A3 --> A4["不可变发布版本 (Revision)：冻结块级 (category, side) + 块/实体/关系二部图"]
     end
 
     subgraph S2["创新点二：检索层（受控图谱路由与分级供给）"]
-        B1["当前步骤表单槽位 R_t + 前序已确认上下文锚点"] --> B2["审核状态 × 槽位覆盖 × 血缘去膨胀 自适应分级检索控制器"]
-        B2 -- "Tier-1 Chroma 快检索满足" --> B4["零串扰可溯源证据包 E_q (c_sha256 快照 + 精确偏移 + 作用域元数据)"]
-        B2 -- "槽位缺失 / 已审核命中不足" --> B3["边级来源守门子图动态投影 + 作用域纯度加权图传播 (SP-PPR / SG-CCR)"]
+        B1["当前步骤表单槽位 R_t + 前序已确认上下文锚点"] --> B2["审核状态 × 槽位覆盖 × 来源-槽位去膨胀 自适应分级检索控制器"]
+        B2 -- "Tier-1 Chroma 快检索满足" --> B4["作用域合规可溯源证据包 E_q (source_snapshot 快照 + 精确偏移 + 作用域元数据)"]
+        B2 -- "槽位缺失 / 有效独立命中不足" --> B3["边级来源守门子图动态投影 + 作用域纯度加权图传播 (SG-CCR / SP-PPR)"]
         A4 --> B3
         B3 --> B4
     end
 
-    subgraph S3["创新点三：使用与演化层（依赖核验、局部修复与闭环反哺）"]
-        C1["四步想定生成与修订流 (背景 → 编成 → 任务 → 定稿)"] --> C2["四元证据—约束依赖图 (ECCG)：硬约束 × 证据块 × 原子断言 × 段落区间"]
+    subgraph S3["创新点三：使用与演化层（双路依赖核验、四动作选择性修订与受控沉淀）"]
+        C1["多阶段方案生成与修订流 (背景 → 编成 → 任务 → 定稿)"] --> C2["双路证据—约束依赖图 (ECCG)：引文沿用边 × 结论推导边 (AND/OR)"]
         B4 --> C1
         B4 --> C2
-        C2 --> C3["分层神经—符号核验器 (L1 符号闭包/阵营硬检 + L2 蕴含核验)"]
-        C3 -- "违约 / 上游参数微调" --> C4["最小受影响域定位 + 违约势严格下降单调局部修复 (EC-DVR)"]
+        C2 --> C3["分层神经—符号核验器 (L1 符号闭包/作用域硬检 + L2 时效与语义蕴含核验)"]
+        C3 -- "违约 / 要求或证据变更" --> C4["引文变化 vs 结论变化双路传播 + 四动作决策 (KEEP / RECITE / REVISE / REVIEW) 与受控局部修订 (EC-DVR)"]
         C4 -- "诊断为缺证型违约 (定向补检)" --> B2
-        C3 -- "核验通过且用户确认" --> C5["带原始块血缘的异步蒸馏沉淀 (回写 Tier-1 Chroma 待审池)"]
+        C3 -- "核验通过且用户显式确认" --> C5["带原始块血缘的受控异步蒸馏沉淀 (未决项严禁沉淀，回写 Tier-1 待审池)"]
     end
 
-    C5 -. "人工审核批准后转化为 Tier-1 可靠命中（降低未来回退率）" .-> B2
+    C5 -. "人工审核批准后转化为 Tier-1 可靠命中（实验观测未来回退率变化）" .-> B2
 ```
 
 ### 1.4 全文统一数学符号表（贯通论文第 3–5 章）
@@ -78,19 +80,21 @@ flowchart TD
 
 | 符号 | 含义说明 | 首次引入阶段 |
 | :--- | :--- | :---: |
-| $\mathcal{D}_{\text{raw}}$ | 原始多源异构中英文军事文献集合 | 点一（建库） |
-| $c_i \in \mathcal{C}$ | 冻结后的最小不可变证据单元（文本块），含正文、精确偏移 `location.segments` 与哈希身份 | 点一（建库） |
-| $\mathcal{Y}_{\text{cat}}, \mathcal{Y}_{\text{side}}$ | 要素类别空间 $\{\texttt{environment}, \texttt{formation}, \texttt{weapon}, \texttt{task}\}$ 与阵营空间 $\{\texttt{red}, \texttt{blue}, \texttt{shared}, \texttt{unknown}\}$ | 点一（建库） |
-| $\sigma(c_i) = (\hat{y}_{\text{cat}}(c_i), \hat{y}_{\text{side}}(c_i))$ | 经 `CP-DCH` 与复核契约赋予文本块 $c_i$ 的冻结作用域标签对 | 点一（建库） |
+| $\mathcal{D}_{\text{raw}}$ | 原始多源异构中英文领域文献集合 | 点一（建库） |
+| $c_i \in \mathcal{C}$ | 冻结后的最小不可变证据单元（文本块），含正文、精确偏移 `location.segments`、版本与哈希身份 | 点一（建库） |
+| $\mathcal{Y}_{\text{cat}}, \mathcal{Y}_{\text{side}}$ | 要素类别空间 $\{\texttt{environment}, \texttt{formation}, \texttt{weapon}, \texttt{task}\}$ 与阵营语义空间 $\{\texttt{red}, \texttt{blue}, \texttt{shared}, \texttt{unknown}\}$ | 点一（建库） |
+| $y_{\text{rule}}, y_{\text{sem}}, y^*$ | 独立规则判决结果、**独立纯语义最高分类别**、以及规则—语义加权融合后的最高分类别 | 点一（建库） |
+| $\sigma(c_i) = (\hat{y}_{\text{cat}}(c_i), \hat{y}_{\text{side}}(c_i))$ | 经 `CP-DCH` 与复核/缺省契约赋予文本块 $c_i$ 的冻结作用域标签对 | 点一（建库） |
 | $\mathcal{G} = (\mathcal{V}_E \cup \mathcal{C}, \mathcal{E}_{EE} \cup \mathcal{E}_{EC})$ | 统一知识库异构图：$\mathcal{V}_E$ 为实体集，$\mathcal{E}_{EE}$ 为实体间关系边，$\mathcal{E}_{EC}$ 为实体—源文本块溯源二部边 | 点一 → 点二 |
 | $\mathbf{v}(x) \in \mathbb{R}^d$ | 同一向量空间（如 `text-embedding-v4`, $d=1024$）下的 $L_2$ 归一化嵌入向量，$x \in \mathcal{C} \cup \mathcal{V}_E \cup \mathcal{E}_{EE}$ | 点一 → 点二 |
 | $S_q = (c_q, s_q)$ | 查询请求的目标作用域约束（目标类别 $c_q$ 与目标阵营 $s_q$） | 点二（检索） |
-| $\mathcal{C}_{\text{allowed}}(S_q)$ | 满足硬隔离契约的合法候选文本块子集 | 点二（检索） |
+| $\mathcal{C}_{\text{allowed}}(S_q)$ | 满足目标作用域标签契约的合法候选文本块子集 | 点二（检索） |
 | $\rho(e \mid S_q), \phi(e \mid S_q)$ | 实体 $e$ 在目标作用域 $S_q$ 下的**作用域纯度**与**纯度—特异性综合权重** | 点二（检索） |
-| $R_t = \{r_1, \dots, r_m\}$ | 想定步骤 $t \in \{\texttt{background}, \texttt{formation}, \texttt{task}, \texttt{final}\}$ 的必填事实需求槽位集合 | 点二 → 点三 |
+| $R_t = \{r_1, \dots, r_m\}$ | 步骤 $t \in \{\texttt{background}, \texttt{formation}, \texttt{task}, \texttt{final}\}$ 的必填事实需求槽位集合 | 点二 → 点三 |
 | $\mathcal{P}_q = \{(c_k, \text{id}_k, \text{meta}_k)\}$ | 检索层输出的可溯源证据快照包，$\text{id}_k = \texttt{c\_<sha256>}$ | 点二 → 点三 |
-| $\mathcal{G}_{\text{dep}} = (\mathcal{V}_H \cup \mathcal{V}_P \cup \mathcal{V}_A \cup \mathcal{V}_S, \mathcal{E}_{\text{dep}})$ | 四元证据—约束依赖图（`ECCG`）：硬约束 $\mathcal{V}_H$、证据快照 $\mathcal{V}_P$、原子断言 $\mathcal{V}_A$、正文段落区间 $\mathcal{V}_S$ | 点三（使用） |
-| $\Phi(\mathcal{T}_t \mid \mathcal{G}_{\text{dep}})$ | 步骤正文 $\mathcal{T}_t$ 在依赖图上的加权违约势函数（用于单调修复门控） | 点三（使用） |
+| $\mathcal{G}_{\text{dep}} = (\mathcal{V}_H \cup \mathcal{V}_P \cup \mathcal{V}_A \cup \mathcal{V}_S, \mathcal{E}_{\text{cite}} \cup \mathcal{E}_{\text{deriv}})$ | 双路四元证据—约束依赖图（`ECCG`）：硬约束 $\mathcal{V}_H$、证据快照 $\mathcal{V}_P$、原子断言位置 $\mathcal{V}_A$、段落区间 $\mathcal{V}_S$，以及**引文沿用边 $\mathcal{E}_{\text{cite}}$** 与 **结论推导边 $\mathcal{E}_{\text{deriv}}$** | 点三（使用） |
+| $\mathcal{O} = \{\texttt{KEEP}, \texttt{RECITE}, \texttt{REVISE}, \texttt{REVIEW}\}$ | 面向每个断言位置的四类最小充分修订动作集合 | 点三（使用） |
+| $\Phi(\mathcal{T}_t \mid \mathcal{G}_{\text{dep}})$ | 步骤正文 $\mathcal{T}_t$ 在依赖图上的加权违约势函数（配合必答事实保留硬约束用于局部修订门控） | 点三（使用） |
 
 ---
 
@@ -129,11 +133,11 @@ flowchart TD
 
 ### 2.3 现有代码模块与三大创新点的精准衔接映射
 
-| 阶段 | 关联核心源码文件 | 现有工程已实现能力（基线状态） | 待解决的学术短板与算法切入点 |
+| 阶段 | 关联核心源码文件 | 现有工程已实现能力（经代码核验的基线状态） | 待解决的学术短板与算法切入点 |
 | :---: | :--- | :--- | :--- |
-| **建库层** | [knowledge_chunk_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_chunk_service.py)<br/>[knowledge_classification_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_classification_service.py)<br/>[knowledge_embedding_cache.py](file:///d:/Workspace/Scenario/src/services/knowledge_embedding_cache.py)<br/>[knowledge_import.yml](file:///d:/Workspace/Scenario/src/config/knowledge_import.yml) | 结构感知预分块（`final-structure-v3`）、历史同界短块合并、主语子句剥离、双语原型嵌入缓存与 `ImportEmbeddingCache` 建图复用 | `HybridKnowledgeClassifier.fuse()` 使用未校准静态门限（`0.50 / 0.60`），当语义分低于门限时直接返回 `None` 抹除已命中的规则结论（**规则湮灭**）；缺乏统计风险可控的选择性拒识校准 |
-| **检索层** | [unified_knowledge_store.py](file:///d:/Workspace/Scenario/src/services/unified_knowledge_store.py)<br/>[retrieval_service.py](file:///d:/Workspace/Scenario/src/services/retrieval_service.py)<br/>[rag.yml](file:///d:/Workspace/Scenario/src/config/rag.yml) | `TieredRetriever` 按固定阈值（`0.65`）与 `minimum_verified_hits=2` 分级回退；`_rank_chunks()` 仅对 `vdb_chunks.json` 做受控余弦排序 | **39,494 实体与 72,787 关系向量在检索时 100% 闲置**；未利用图拓扑解决多跳协同召回；分级回退未感知当前步骤必填槽位覆盖度，也未抑制同源派生条目的重复计数 |
-| **使用层** | [scenario.py](file:///d:/Workspace/Scenario/src/schemas/scenario.py)<br/>[generation_service.py](file:///d:/Workspace/Scenario/src/services/generation_service.py)<br/>[scenario_generator.py](file:///d:/Workspace/Scenario/src/agents/scenario_generator.py)<br/>[citation_service.py](file:///d:/Workspace/Scenario/src/services/citation_service.py)<br/>[scenario_repository.py](file:///d:/Workspace/Scenario/src/repositories/scenario_repository.py)<br/>[knowledge_deposition_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_deposition_service.py) | 四步前置确认状态机、任务概述原文证据预填、`CitationStream` 流式引用编号与快照持久化、异步有界队列沉淀 | `CitationStream` **只校验引用 ID 是否在候选集内，不核验原文语义蕴含与红蓝阵营对齐**；上游输入微调将下游整步标为 `STALE` 全量重写，无跨步实体闭包硬检与最小受影响段落局部单调修复 |
+| **建库层** | [knowledge_chunk_service.py](../src/services/knowledge_chunk_service.py)<br/>[knowledge_classification_service.py](../src/services/knowledge_classification_service.py)<br/>[knowledge_import_service.py](../src/services/knowledge_import_service.py)<br/>[knowledge_embedding_cache.py](../src/services/knowledge_embedding_cache.py)<br/>[knowledge_import.yml](../src/config/knowledge_import.yml) | 结构感知预分块（`final-structure-v3`）、同界短块合并、主语子句剥离、双语多原型 Top-2 均值、融合与独立门槛、明确国家归属受保护、`ImportEmbeddingCache` 向量复用；类别拒识（`None`）后按配置可采用文件缺省并记录 `defaulted_fields` | `HybridKnowledgeClassifier.fuse()` 使用未校准静态门限（`0.50 / 0.60`），在长块—短原型相似度偏移下易将已命中规则的样本直接返回 `None`；同时简单保留低置信规则亦可能放大错标，缺乏覆盖全决策链的统计校准与风险—覆盖评估 |
+| **检索层** | [unified_knowledge_store.py](../src/services/unified_knowledge_store.py)<br/>[unified_retrieval_service.py](../src/services/unified_retrieval_service.py)<br/>[retrieval_service.py](../src/services/retrieval_service.py)<br/>[rag.yml](../src/config/rag.yml) | `TieredRetriever` 先过分数门槛（`0.65`）并按内容哈希去重，再按 `minimum_verified_hits=2` 分级回退；回退项的 `source_id`（含 `revision:chunk_id`）可沿沉淀任务传递；单次查询固定版本，`_rank_chunks()` 仅对 `vdb_chunks.json` 做受控余弦排序 | **39,494 实体与 72,787 关系向量在检索时 100% 闲置**；未利用图拓扑解决多跳协同召回；内容哈希去重挡不住**同源改述重复计数**，且按条数停止未感知当前步骤必填槽位覆盖度 |
+| **使用层** | [scenario.py](../src/schemas/scenario.py)<br/>[generation_service.py](../src/services/generation_service.py)<br/>[scenario_generator.py](../src/agents/scenario_generator.py)<br/>[citation_service.py](../src/services/citation_service.py)<br/>[scenario_repository.py](../src/repositories/scenario_repository.py)<br/>[knowledge_deposition_service.py](../src/services/knowledge_deposition_service.py) | 四步前置确认状态机、版本冲突检查、上游变更后将后续步置 `STALE` 并清除确认（**历史正文保留**）、`revise` 传入当前正文/来源/已确认上下文并返回整步完整文本；`source_snapshot` 身份含内容与出处（不含分数与审核状态）；`CitationStream` 给可用来源编号并保存实际引用快照；异步有界队列沉淀 | `CitationStream` 仅校验编号存在，**编号有效、当时可追溯、现行适用、语义支持**未分离；缺乏显式引文/推导依赖边与发布版本变更后的动作区分（同源异判：`KEEP / RECITE / REVISE / REVIEW`）；`revise` 返回整步全文缺乏受影响定位与必答保留门控 |
 
 ---
 
@@ -143,27 +147,27 @@ flowchart TD
 
 给定多源异构中英文军事文献集合 $\mathcal{D}_{\text{raw}}$ 及用户为每份文档配置的粗粒度缺省标签 $(y_{\text{cat}}^{\text{def}}, y_{\text{side}}^{\text{def}})$，建库层的目标是在**零对话大模型逐块调用（Zero Chat-LLM Ingestion Classification）**的低成本约束下，将文档切分为语义与结构完整的文本块 $c_i$，并为每块精准推断细粒度作用域 $\sigma(c_i) = (\hat{y}_{\text{cat}}, \hat{y}_{\text{side}})$，对低置信模糊块触发选择性拒识（回退人工预览或显式缺省契约）。
 
-前期对仓库真实代码与 1,821 个文本块的诊断揭示了三大具体痛点：
+前期对仓库真实代码与 1,821 个文本块的离线诊断探针揭示了三大具体痛点（以下数字为前期诊断观察，正式分布待人工双盲金标准核定）：
 
-1. **文档级粗粒度打标失真（15.49% 块级异构）**：军事条令与教材天然具有章节复合性，1,821 个文本块中有 282 块（类别异构 209 块、阵营异构 82 块，部分重叠）的真实细粒度归属不同于整篇文档默认值。
-2. **敌我同句与外军引述引发的“阵营反转”（60.63% 向量误判风险）**：军事文本高频出现对抗性宾语或文献引述（如“红方防空营抗击美军巡航导弹突防”“据外军条令记载……”）。无句法主语约束的稠密向量相似度极易被高频实体词（如“美军”“巡航导弹”）主导，导致敌我阵营颠倒。
-3. **跨长度非对称嵌入空间下的“规则湮灭效应（Rule Erasure）”**：
-   查看 [knowledge_classification_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_classification_service.py#L163-L177) 的现有融合代码：
+1. **文档级粗粒度打标失真（探针观察约 15.49% 块级异构）**：军事条令与教材天然具有章节复合性，1,821 个文本块中前期诊断出 282 块（类别异构 209 块、阵营异构 82 块，部分重叠）的细粒度归属与整篇文档默认值存在差异。
+2. **敌我同句与外军引述引发的“阵营反转”（探针观察 60.63% 向量误判风险）**：军事文本高频出现对抗性宾语或文献引述（如“红方防空营抗击美军巡航导弹突防”“据外军条令记载……”）。无句法主语约束的稠密向量相似度极易被高频实体词（如“美军”“巡航导弹”）主导，导致敌我阵营颠倒。
+3. **跨长度非对称嵌入空间下的静态阈值退化与回退权衡**：
+   查看 [knowledge_classification_service.py](../src/services/knowledge_classification_service.py#L163-L177) 的现有融合代码：
    ```python
    override = bool(rule_label and rule_label != label)
    prefix = 'override_' if override else 'min_'
    accepted = (similarities[label] >= self.options[prefix + 'similarity'] ...)
    return label if accepted else None, ...
    ```
-   由于待分类块上限达 1,200 tokens，而 [knowledge_import.yml](file:///d:/Workspace/Scenario/src/config/knowledge_import.yml#L62-L97) 中的双语原型仅为 15–25 词的短句，在 `text-embedding-v4` 空间中**长块对短原型的余弦相似度天然偏低且集中**（实测全库 $\mu = 0.4066, \sigma = 0.0812$；英文密集批次 $\mu = 0.3716, \sigma = 0.0529$）。静态配置的 `min_similarity = 0.50` 落在真实分布的 85%~99% 分位点以上！结果造成两类严重退化：
-   - **同向湮灭**：规则已准确命中 `rule_label`，且语义最高分也指向同一 `label`，仅因原始余弦未达 `0.50` 就返回 `None`；
-   - **异向湮灭**：规则已命中 `rule_label`，语义指向另一候选但未达到严格推翻门限 `override_similarity = 0.60`，函数未保留原 `rule_label`，而是直接返回 `None`！
+   由于待分类块上限达 1,200 tokens，而 [knowledge_import.yml](../src/config/knowledge_import.yml#L62-L97) 中的双语原型仅为 15–25 词的短句，在 `text-embedding-v4` 空间中**长块对短原型的余弦相似度天然偏低且集中**（前期库存统计全库 $\mu = 0.4066, \sigma = 0.0812$；英文密集批次 $\mu = 0.3716, \sigma = 0.0529$）。静态配置的 `min_similarity = 0.50` 落在分布较高分位点，导致两类现象：
+   - **高阈值过拒（规则湮灭）**：即使规则与独立语义指向同一类别，仍可能因原始余弦未达 `0.50` 而返回 `None`；当规则命中但融合候选未达推翻门限 `override_similarity = 0.60` 时，也直接返回 `None`；
+   - **回退语义与低置信规则风险的双向权衡**：需注意，现有导入逻辑 [knowledge_import_service.py](../src/services/knowledge_import_service.py) 在返回 `None` 后并非直接判错或强迫送人工，而是可按配置采用文件缺省并记录 `defaulted_fields`；反过来，若无条件保留低置信规则（而不做校准），同样可能放大规则本身的错标。因此必须把“自动判定、回退缺省、人工复核”三类结果拆开评估，并用全链风险—覆盖曲线验证净收益。
 
 ### 3.2 核心方法原理与数学形式化
 
 #### （1）结构感知分块与跨阶段向量零重算契约
-1. **结构噪声剥离与层级上下文保留**：解析 Markdown / PDF / DOCX 时，剥离纯标题、目录页码与分隔符噪声，将多级章节路径 `heading_path` 作为结构化上下文元数据挂载至块，不混入正文避免稀释语义；表格块自动重复表头并记录 `header_start/end`；正文优先按完整段落打包，超长段落按完整句界切分（严禁字符级截断），并通过 `location.segments` 精确保存跨段/跨页原始字符偏移映射（见 [knowledge_chunk_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_chunk_service.py#L23-L151)）。
-2. **分类—建图跨阶段精确哈希向量复用**：在分类前冻结最终文本块正文及 SHA-256 摘要，分类阶段批量计算的文档块嵌入写入 `ImportEmbeddingCache`，后续 LightRAG 1.5.7 建图阶段通过显式 C 回调消费同一冻结块并 100% 命中本地向量缓存，彻底消除建库流水线中的重复 Embedding 开销。
+1. **结构噪声剥离与层级上下文保留**：解析 Markdown / PDF / DOCX 时，剥离纯标题、目录页码与分隔符噪声，将多级章节路径 `heading_path` 作为结构化上下文元数据挂载至块，不混入正文避免稀释语义；表格块自动重复表头并记录 `header_start/end`；正文优先按完整段落打包，超长段落按完整句界切分（严禁字符级截断），并通过 `location.segments` 精确保存跨段/跨页原始字符偏移映射（见 [knowledge_chunk_service.py](../src/services/knowledge_chunk_service.py#L23-L151)）。
+2. **分类—建图跨阶段精确哈希向量复用**：在分类前冻结最终文本块正文及 SHA-256 摘要，分类阶段批量计算的文档块嵌入写入 `ImportEmbeddingCache`，后续 LightRAG 1.5.7 建图阶段通过显式回调消费同一冻结块并复用本地向量缓存，消除建库流水线中的重复 Embedding 开销。
 
 #### （2）主语子句剥离与句首窗口所有权硬约束推理
 针对阵营字段 $\mathcal{Y}_{\text{side}}$，设计句法感知的确定性所有权提取算子 $\Psi_{\text{own}}(c_i)$：
@@ -173,27 +177,30 @@ flowchart TD
    - 若检出多方国家/角色冲突（$|\mathcal{S}_{\text{evid}}| > 1$），强制判为 `unknown`（混合主体拒判）；
    - 若检出唯一明确国家归属或显式通用词（$\text{kind} \in \{\texttt{country}, \texttt{shared}\}$），施加**不可逆硬约束**——后续向量相似度仅提供置信诊断分，绝不允许推翻明确国家归属；无主体证据绝不默认归为 `shared`。
 
-#### （3）共识保留与保形风险校准的双语多原型混合分类器（`CP-DCH`）
+#### （3）独立语义共识与全链选择性风险校准的双语多原型混合分类器（`CP-DCH`）
 针对要素类别 $\mathcal{Y}_{\text{cat}}$（及角色级阵营辅助判别），为每个类别 $y \in \mathcal{Y}_{\text{cat}}$ 构建中英双语多原型集合 $P_y = \{\mathbf{p}_{y,1}, \dots, \mathbf{p}_{y,M}\}$（每类含中英文定义句与典型实例句）。
 
-* **双语多原型 Top-$k$ 局部对齐得分**：避免中英文单原型平均导致的跨语言拉平，取待分类块向量 $\mathbf{v}(c_i)$ 与类别 $y$ 最相近的前 $k=2$ 个原型的均值：
-  $$s_{\text{sem}}(c_i, y) = \frac{1}{k} \sum_{j=1}^{k} \operatorname{top}_j \bigl(\{\cos(\mathbf{v}(c_i), \mathbf{p}) \mid \mathbf{p} \in P_y\}\bigr)$$
+* **双语多原型 Top-$k$ 局部对齐得分与独立纯语义预测**：避免中英文单原型平均导致的跨语言拉平，取待分类块向量 $\mathbf{v}(c_i)$ 与类别 $y$ 最相近的前 $k=2$ 个原型的均值，并显式定义**独立纯语义最高分类别 $y_{\text{sem}}$**（完全不混入规则票）：
+  $$s_{\text{sem}}(c_i, y) = \frac{1}{k} \sum_{j=1}^{k} \operatorname{top}_j \bigl(\{\cos(\mathbf{v}(c_i), \mathbf{p}) \mid \mathbf{p} \in P_y\}\bigr), \qquad y_{\text{sem}}(c_i) = \arg\max_{y \in \mathcal{Y}_{\text{cat}}} s_{\text{sem}}(c_i, y)$$
 * **规则—语义温度缩放融合**：设正文（或无冲突时的章节上下文）关键词规则得分为 $r(c_i, y)$，经归一化得到规则分布 $\tilde{P}_{\text{rule}}(y \mid c_i)$，与温度 $\tau$ 缩放后的语义分布线性融合：
   $$\tilde{P}_{\text{sem}}(y \mid c_i) = \frac{\exp(s_{\text{sem}}(c_i, y)/\tau)}{\sum_{y' \in \mathcal{Y}_{\text{cat}}} \exp(s_{\text{sem}}(c_i, y')/\tau)}, \qquad S(c_i, y) = \alpha \tilde{P}_{\text{rule}}(y \mid c_i) + (1-\alpha)\tilde{P}_{\text{sem}}(y \mid c_i)$$
   其中当规则全零（词汇稀疏盲区）时，自动令 $\tilde{P}_{\text{rule}} = \tilde{P}_{\text{sem}}$（即平滑退化为纯语义分布）。
-* **三态共识保留门控与保形校准（Split Conformal Calibration）**：
-  设规则独立判决结果为 $y_{\text{rule}} \in \mathcal{Y}_{\text{cat}} \cup \{\varnothing\}$，融合最高分候选为 $y^* = \arg\max_y S(c_i, y)$，次高分为 $y^{(2)}$，定义语义间隔 $\Delta s_{\text{sem}} = s_{\text{sem}}(c_i, y^*) - \max_{y \neq y^*} s_{\text{sem}}(c_i, y)$ 与融合间隔 $\Delta S = S(c_i, y^*) - S(c_i, y^{(2)})$。`CP-DCH` 的三态决策函数为：
-  $$D_{\text{CP-DCH}}(c_i) = \begin{cases} y_{\text{rule}}, & \text{若 } y_{\text{rule}} \neq \varnothing \land y^* = y_{\text{rule}} \quad \text{（状态 1：规则—语义共识增强态）} \\[4pt] y^*, & \text{若 } y_{\text{rule}} \neq \varnothing \land y^* \neq y_{\text{rule}} \land \Omega_{\text{ov}}(c_i) = 1 \quad \text{（状态 2a：高置信语义纠偏态）} \\[4pt] y_{\text{rule}}, & \text{若 } y_{\text{rule}} \neq \varnothing \land y^* \neq y_{\text{rule}} \land \Omega_{\text{ov}}(c_i) = 0 \quad \text{（状态 2b：规则保护态，消除规则湮灭）} \\[4pt] y^*, & \text{若 } y_{\text{rule}} = \varnothing \land g(c_i) \ge \hat{\tau}_{1-\delta} \quad \text{（状态 3a：校准语义补盲态）} \\[4pt] \texttt{ABSTAIN}, & \text{其他情况（状态 3b：选择性拒识，交人工预览或文档缺省契约）} \end{cases}$$
-  其中规则盲区置信评分函数定义为 $g(c_i) = S(c_i, y^*) + \beta \Delta s_{\text{sem}}$；校准阈值 $\hat{\tau}_{1-\delta}$ **绝不在测试集上手工试凑**，而是在独立校准集 $\mathcal{D}_{\text{cal}}$ 上基于 **选择性分类风险控制（Selective Risk Control / Split Conformal）** 自动求解，使得在用户给定的目标错误率上界 $\delta$（如 $\delta = 0.08$ 或 $0.10$）下，经验选择性风险满足有限样本高概率保证：
-  $$\hat{\tau}_{1-\delta} = \inf \Bigl\{ \tau \in \mathbb{R} \;\Big|\; \frac{\sum_{c \in \mathcal{D}_{\text{cal}}^{(0)}} \mathbb{I}[g(c) \ge \tau \land y^*(c) \neq y_{\text{true}}(c)] + 1}{\max\bigl(1, \sum_{c \in \mathcal{D}_{\text{cal}}^{(0)}} \mathbb{I}[g(c) \ge \tau]\bigr)} \le \delta \Bigr\}$$
+* **独立双票共识门控与全决策链选择性风险校准**：
+  设规则独立判决结果为 $y_{\text{rule}} \in \mathcal{Y}_{\text{cat}} \cup \{\varnothing\}$，**独立纯语义预测为 $y_{\text{sem}}$**，融合最高分候选为 $y^* = \arg\max_y S(c_i, y)$，次高分为 $y^{(2)}$，定义语义间隔 $\Delta s_{\text{sem}} = s_{\text{sem}}(c_i, y_{\text{sem}}) - \max_{y \neq y_{\text{sem}}} s_{\text{sem}}(c_i, y)$ 与融合间隔 $\Delta S = S(c_i, y^*) - S(c_i, y^{(2)})$。为避免“用含规则票的 $y^*$ 与 $y_{\text{rule}}$ 相等来循环论证共识”，`CP-DCH` 采用基于**独立双票**的分枝置信路由：
+  $$D_{\text{CP-DCH}}(c_i; \boldsymbol{\lambda}) = \begin{cases} y_{\text{rule}}, & \text{若 } y_{\text{rule}} \neq \varnothing \land y_{\text{sem}} = y_{\text{rule}} \land g_1(c_i) \ge \lambda_1 \quad \text{（状态 1：独立双票共识态）} \\[4pt] y_{\text{sem}}, & \text{若 } y_{\text{rule}} \neq \varnothing \land y_{\text{sem}} \neq y_{\text{rule}} \land \Omega_{\text{ov}}(c_i; \lambda_{\text{ov}}) = 1 \quad \text{（状态 2a：高置信纯语义纠偏态）} \\[4pt] y_{\text{rule}}, & \text{若 } y_{\text{rule}} \neq \varnothing \land y_{\text{sem}} \neq y_{\text{rule}} \land \Omega_{\text{ov}}(c_i; \lambda_{\text{ov}}) = 0 \land g_{\text{rule}}(c_i) \ge \lambda_2 \quad \text{（状态 2b：受控规则保护态）} \\[4pt] y_{\text{sem}}, & \text{若 } y_{\text{rule}} = \varnothing \land g_3(c_i) \ge \lambda_3 \quad \text{（状态 3a：校准语义补盲态）} \\[4pt] \texttt{ABSTAIN}, & \text{其他情况（状态 3b：选择性拒识，进入显式缺省契约或人工复核队列）} \end{cases}$$
+  **全链风险控制与统计校准规范（修正原稿局部经验比率漏洞）**：
+  1. **覆盖全决策链而非仅覆盖规则盲区**：状态 1、2a、2b、3a 均受阈值向量 $\boldsymbol{\lambda} = (\lambda_1, \lambda_{\text{ov}}, \lambda_2, \lambda_3)$ 统一约束（避免仅校准状态 3 却放任状态 2b 引入不可控错标；同时在消融中将“状态 2b 保留低置信规则”与“冲突即转拒识”直接对照）；
+  2. **先报无参全链 Risk–Coverage 曲线，再做合规统计风险控制**：主评价统一汇报全决策链的选择性风险—覆盖曲线及 AURC；若需要有限样本统计风险控制（如目标整体自动接受风险 $\le \delta$、置信水平 $1-\alpha$），必须遵循 **Learn then Test（LTT）** [Angelopoulos et al., 2021] 协议——将**模型调参集（Dev）、风险校准集（Cal）与盲测集（Test）严格三分**，在独立校准集上对有限候选阈值族 $\Lambda$ 计算满足有效 $p$ 值（如二项/Hoeffding-Bentkus 风险上界）与多重假设检验校正（FWER / Fixed-Sequence Testing）的可行阈值子集 $\hat{\Lambda}$，绝不把同集经验比率 $\frac{\text{err}+1}{\text{acc}} \le \delta$ 直接当作有限样本高概率保证；
+  3. **独立样本单元声明**：由于同一源文档内的相邻文本块在题材与术语上存在强相关性，**不可将同文档文本块直接视作独立同分布（i.i.d.）样本**；风险上界检验与置信区间重抽样均以**文档 / 来源簇**为聚类单元计算。
 
 ### 3.3 实验数据集构建与防泄漏划分协议
 
-为确保论文评审无可挑剔，建立 **人工双盲金标准标注集 `MilChunk-1821`（或分层抽样精标核心集 `MilChunk-Gold-600` + 全库辅助集）**：
-1. **标注规范**：每条样本严格遵循 [evaluate_knowledge_classification.py](file:///d:/Workspace/Scenario/scripts/evaluate_knowledge_classification.py#L58-L69) 的 JSONL 格式，包含 `content`、`location.heading_path`、`source_description`、真实块标签 `category` / `side` 及文档级默认标签 `default_category` / `default_side`。由两名熟悉军事想定规则的标注者独立标注，统计 **Cohen's $\kappa$ 一致性系数**（目标 $\kappa \ge 0.85$），分歧样本经仲裁确定。
-2. **严格数据划分（严防超参数泄漏）**：
-   - **校准/开发集（Calibration / Dev, 40%）**：按文档与类别分层抽样（优先按文档划分跨文档泛化子集 + 同文档跨章节子集），**仅在该子集上拟合温度 $\tau$、权重 $\alpha$ 及保形校准门限 $\hat{\tau}_{1-\delta}$**；
-   - **盲测集（Held-out Test, 60%）**：参数冻结后一次性评测汇报全部指标。
+为确保论文评审无可挑剔，建立 **人工双盲金标准标注集 `MilChunk-Gold`**（优先覆盖全库分层抽样核心集如 600 块，条件允许扩展至全库 1,821 块）：
+1. **标注规范**：每条样本严格遵循 [evaluate_knowledge_classification.py](../scripts/evaluate_knowledge_classification.py#L58-L69) 的 JSONL 格式，包含 `content`、`location.heading_path`、`source_description`、真实块标签 `category` / `side` 及文档级默认标签 `default_category` / `default_side`。由两名熟悉领域规则的标注者独立标注，统计 **Cohen's $\kappa$ 一致性系数**（目标 $\kappa \ge 0.85$），分歧样本经第三人仲裁确定。
+2. **严格按文档/来源簇隔离的三分划分（严防超参数与同文档泄漏）**：
+   - **开发集（Dev，约 25%）**：仅用于调整温度 $\tau$、权重 $\alpha$ 与原型候选；
+   - **独立校准集（Calibration，约 25%）**：固定模型参数后，仅用于执行全决策链阈值校准 / LTT 风险控制；
+   - **盲测集（Held-out Test，约 50%）**：按源文档与来源家族成组隔离（严禁同文档近重复片段跨集泄漏；如因 11 部文献总数有限需做跨文档评估，采用**留文档交叉验证 Leave-Document-Group-Out** 并在每折内部独立切分 Dev/Cal），参数冻结后一次性汇报全部指标与 95% 聚类置信区间。
 
 ### 3.4 对照基线（Baselines）
 
@@ -202,72 +209,73 @@ flowchart TD
 | **B1** | **Document-Default（整篇粗粒度继承）** | 所有块直接继承文档级 `(default_category, default_side)`，量化细粒度块分类的必要性 |
 | **B2** | **Body-Rules-Only（纯正文关键词规则）** | 仅使用正文强/弱关键词投票与无主语剥离的阵营词匹配 |
 | **B3** | **Struct-Rules（正文 + 章节树上下文 + 主语剥离规则）** | 对应项目 `classify_chunk()` 纯规则模式，检验结构上下文与主语约束的独立贡献 |
-| **B4** | **Bilingual-Proto-Only（纯双语多原型向量，$\alpha=0$）** | 不含规则与主语硬约束的纯嵌入分类，暴露长块—短原型分布偏移与 60%+ 敌我阵营反转问题 |
-| **B5** | **Uncalibrated-Hybrid（项目原静态门限混合基线）** | 对应改造前 `HybridKnowledgeClassifier`（`min_similarity=0.50`），复现并量化“规则湮灭效应” |
+| **B4** | **Pure-Vector-Proto-Only（真正无规则纯双语多原型向量）** | **显式移除规则投票与 `side_details` 主体硬约束的纯向量分类**（注：不可直接拿现脚本中仅设 `rule_weight=0` 的 `vector` 模式替代，因该模式仍受 `side_details` 主体逻辑限制），真实量化纯向量基线的长块偏移与阵营反转 |
+| **B5a** | **Uncalibrated-Hybrid（项目原静态门限混合基线）** | 对应改造前 `HybridKnowledgeClassifier`（`min_similarity=0.50`），量化现有静态门限的表现 |
+| **B5b** | **Simple-Fallback-Fix（最小单条回退修正基线）** | 仅修改原 `fuse()` 中“异向未达推翻门限时返回 `rule_label` 或直落缺省”单条规则，检验复杂校准相对最小工程修改的真实净增益 |
 | **B6** | **Zero-Shot Mini-LLM（零样本对话小模型逐块分类）** | 调用 `mini_model` 按提示词逐块输出 JSON，作为**高成本对话模型参照系**（对比准确率、耗时与 API 成本） |
-| **B7** | **CP-DCH（本文方法）** | 结构保持分块 + 主语子句硬约束 + 三态共识保留与保形风险校准混合分类 |
+| **B7** | **CP-DCH（本文方法）** | 结构保持分块 + 主语子句硬约束 + 独立双票共识与全链选择性风险校准混合分类 |
 
 ### 3.5 实验矩阵与核心评价指标
 
-1. **核心评价指标**：
-   - **自动覆盖率（Automatic Coverage $\uparrow$）**：非拒识样本占比 $\frac{1}{N}\sum \mathbb{I}[\hat{y} \neq \texttt{ABSTAIN}]$；
-   - **选择性准确率（Selective Accuracy $\uparrow$）**：在自动接受样本上的分类准确率；
-   - **端到端最终准确率 / 宏平均 F1（Final Acc / Macro-F1 $\uparrow$）**：自动接受样本取模型预测、拒识样本回退文档缺省（或模拟人工复核预算 $b\%$）时的整体表现；
-   - **风险—覆盖率曲线下面积（AURC $\downarrow$）**：遍历拒识门限绘制 Selective Risk–Coverage 曲线，证明在任意人工复核比例下本文方法均具有更低错误率；
-   - **跨阵营反转错误率（Cross-Side Flip Rate, CSFR $\downarrow$）**：真实为 `red` 误判为 `blue` 或反之的致命污染比例；
-   - **建库效率指标**：待抽取块数缩减率、向量缓存命中率（`ImportEmbeddingCache`）、千块分类耗时与 LLM Token 消耗（本文为 **0 Chat Token**）。
+1. **核心评价指标（强制拆开自动判定、缺省回退与人工复核三层结果）**：
+   - **自动覆盖率（Automatic Coverage $\uparrow$）与选择性准确率（Selective Accuracy $\uparrow$）**：仅在自动接受样本（$\hat{y} \neq \texttt{ABSTAIN}$）上评估，并单列**全决策链选择性风险—覆盖曲线及 AURC $\downarrow$**；
+   - **回退文件缺省后的端到端准确率 / Macro-F1 $\uparrow$**：自动接受取预测、拒识取文档缺省 `default_*`，真实对应现有 `defaulted_fields` 生产路径；
+   - **模拟人工复核预算 $b\%$ 下的综合准确率 $\uparrow$**：将置信度最低的 $b\%$ 拒识样本交人工纠正，衡量“节省多少人工复核”；
+   - **跨阵营反转错误率（Cross-Side Flip Rate, CSFR $\downarrow$）**：真实为 `red` 误判为 `blue` 或反之的错误比例（同时追踪其对下游检索的误差传导）；
+   - **建库效率指标**：待抽取块数缩减率、向量缓存命中率（`ImportEmbeddingCache`）、千块分类耗时与 LLM Token 消耗（本文为 0 Chat Token）。
 2. **消融实验（Ablation Study）**：
    - `w/o Heading Context`（去除章节路径回退）
    - `w/o Subject-Clause Stripping`（去除引述句与对抗宾语剥离及句首窗口约束）
    - `w/o Top-2 Bilingual Pooling`（改为单原型或全原型均值）
-   - `w/o Consensus-Preserving Gate`（退回静态门限抹除逻辑）
-   - `w/o Conformal Calibration`（改为未校准经验固定阈值）
+   - `Conflict-Abstain vs. Rule-Protection`（对比状态 2b 保留规则 vs 规则语义冲突时直接转拒识，防止低置信规则放大错标）
+   - `w/o Full-Chain LTT Calibration`（改为未校准固定阈值或仅校准盲区分支）
 
 ---
 
-## 4. 创新点二（检索层）：面向共享图谱的作用域安全纯度加权图传播与需求感知分级检索方法（`SP-PPR`）
+## 4. 创新点二（检索层）：面向共享图谱的作用域合规纯度加权图传播与需求感知分级检索方法（`SP-PPR`）
 
 ### 4.1 问题定义与真实图拓扑诊断
 
 在创新点一构建的统一发布版本上，所有文本块 $c_i \in \mathcal{C}$ 均带有冻结作用域标签 $\sigma(c_i)$，但 LightRAG 抽取的实体集 $\mathcal{V}_E$（39,494 个）与关系边 $\mathcal{E}_{EE}$（72,792 条）构成一张**跨类别、跨阵营全局连通的共享异构图**。
 
-对本库 `rev_208952193cb14e18bd412e6c57d862a6` 的真实拓扑分析表明：
+对本库 `rev_208952193cb14e18bd412e6c57d862a6` 的前期图拓扑分析表明：
 * 全图共有 **8,083 个跨文本块共享实体**（具备跨块/跨文档多跳桥接潜力）；
 * 但其中存在 **664~1,547 个红蓝跨阵营共享枢纽实体**（如 `美国陆军` 关联 155 块、`城市作战` 关联 147 块、`部队` 关联 119 块、`作战区域` 关联 105 块、`交战规则` 关联 81 块）和 **2,581 个跨要素类别实体**。
-* 若在红方查询作用域（如 `(task, red)` 或 `(formation, red)`）下执行无约束一跳图扩展，原始实体邻域的**跨阵营泄露率高达 39.1%–47.2%**；而若像当前 [unified_knowledge_store.py](file:///d:/Workspace/Scenario/src/services/unified_knowledge_store.py#L280-L301) 那样仅查 `vdb_chunks.json`，则彻底丧失了实体与关系级细粒度匹配及多跳桥接能力。
+* 前期离线探针显示，若在红方查询作用域（如 `(task, red)` 或 `(formation, red)`）下执行无约束一跳图扩展，原始实体邻域的跨阵营/跨类别混入率可达 39.1%–47.2%；而若像当前 [unified_knowledge_store.py](../src/services/unified_knowledge_store.py#L280-L301) 那样仅查 `vdb_chunks.json`，则无法利用实体与关系索引实现多跳协同召回。
 
-同时，在 Tier-1（Chroma）与 Tier-2（统一库）的分级调度层，现有 [retrieval_service.py](file:///d:/Workspace/Scenario/src/services/retrieval_service.py#L140-L155) 仅依据 `len(verified) >= 2` 决定是否回退，存在两个盲区：**① 条数达标但要素槽位偏科**（例如背景步需要“地形特征 + 季节气象影响”，Chroma 返回 3 条全是地形，气象槽位为 0 却不触发回退）；**② 同源沉淀膨胀**（同一原始块蒸馏出的多条近似摘要重复占据候选位）。
+同时，在 Tier-1（Chroma）与 Tier-2（统一库）的分级调度层，现有 [retrieval_service.py](../src/services/retrieval_service.py#L140-L155) 先按 `0.65` 分数门槛过滤并做**内容哈希去重**，再仅依据 `len(verified) >= 2` 决定是否回退，存在两个实际盲区（已在最小单元测试夹具上复现验证）：**① 槽位偏科**（例如查询同时需要“容量/地形”与“开放时间/气象”，命中 2 条均只覆盖前者，后者缺证却直接停止回退）；**② 同源改述膨胀**（完全重复文本会被内容哈希拦截，但同一 `source_id` 的不同改述摘要仍会保留 2 条并阻断回退；同时需注意**同一资料块也可能支持多个不同事实**，不能简单按来源一刀切只留第一条）。
 
-### 4.2 核心方法原理与数学形式化（统一 `SG-CCR` 与 `SP-PPR`）
+### 4.2 核心方法原理与数学形式化（对照 `SG-CCR` 一跳融合与 `SP-PPR` 多跳传播）
 
-本创新点将 PART I 的一跳逆度数子图重排序（`SG-CCR`）与 PART II 的作用域安全纯度加权个性化 PageRank（`SP-PPR`）在统一代数框架下打通，并与阶段槽位自适应分级检索结合：
+本创新点将一跳来源守门融合（`SG-CCR`）与多跳纯度加权个性化 PageRank（`SP-PPR`）纳入统一的受控子图检索框架，并与**来源—槽位联合覆盖驱动的分级检索控制器**结合（先测简单受控混合检索与缺证补检，再验证图传播的边际增益）：
 
-#### （1）零重建边级来源守门的作用域安全子图投影（Provenance-Gated Subgraph Projection）
-给定查询 $q$、目标作用域 $S_q = (c_q, s_q)$，首先基于发布清单 `manifest.json` 定义合法候选块集合：
+#### （1）零重建边级来源守门的作用域合规子图投影（Provenance-Gated Subgraph Projection）
+给定查询 $q$、目标作用域 $S_q = (c_q, s_q)$，首先基于发布清单 `manifest.json` 定义满足目标标签契约的合法候选块集合：
 $$\mathcal{C}_{\text{allowed}}(S_q) = \bigl\{ c_i \in \mathcal{C} \;\big|\; \hat{y}_{\text{cat}}(c_i) = c_q \;\land\; \hat{y}_{\text{side}}(c_i) \in \mathcal{A}(s_q) \bigr\}$$
 其中当 $s_q \in \{\texttt{red}, \texttt{blue}\}$ 时，$\mathcal{A}(s_q) = \{s_q, \texttt{shared}\}$；当 $s_q = \texttt{all}$ 时，$\mathcal{A}(\texttt{all}) = \{\texttt{red}, \texttt{blue}, \texttt{shared}\}$（严格排除 `unknown`）。
 
-设每个实体 $e \in \mathcal{V}_E$ 溯源关联的源文本块集合为 $\mathcal{C}(e)$，每条关系边 $r = (u, v) \in \mathcal{E}_{EE}$ 溯源关联的源文本块集合为 $\mathcal{C}(r)$（直接取自版本目录的 `kv_store_entity_chunks.json` / `kv_store_relation_chunks.json` 或 GraphML `source_id` 字段，**无需重新建图**）。定义查询时动态激活的**安全投影子图** $\mathcal{G}^{(S_q)}$：
-$$\mathcal{V}_E^{(S_q)} = \bigl\{ e \in \mathcal{V}_E \;\big|\; \mathcal{C}(e) \cap \mathcal{C}_{\text{allowed}}(S_q) \neq \varnothing \bigr\}, \qquad \mathcal{E}_{EE}^{(S_q)} = \bigl\{ r=(u,v) \in \mathcal{E}_{EE} \;\big|\; \mathcal{C}(r) \cap \mathcal{C}_{\text{allowed}}(S_q) \neq \varnothing \bigr\}$$
-* **严格安全性定理（Zero-Leakage Guarantee）**：在 $\mathcal{G}^{(S_q)}$ 上进行任意步图传播，且仅从 $\mathcal{C}_{\text{allowed}}(S_q)$ 输出原始文本块（绝不输出 LightRAG 合并后的跨阵营节点摘要文本），则任意返回结果的跨阵营/跨类别直接泄露率在数学上恒等于 **0.00%**，同时阻断了经由纯敌方关系边建立的隐式拓扑跳板。
+设每个实体 $e \in \mathcal{V}_E$ 溯源关联的源文本块集合为 $\mathcal{C}(e)$，域内关联块集合为 $\mathcal{C}_{\text{in}}(e \mid S_q) = \mathcal{C}(e) \cap \mathcal{C}_{\text{allowed}}(S_q)$；每条关系边 $r = (u, v) \in \mathcal{E}_{EE}$ 同理定义 $\mathcal{C}(r)$ 与 $\mathcal{C}_{\text{in}}(r \mid S_q)$（直接取自版本目录的 `kv_store_entity_chunks.json` / `kv_store_relation_chunks.json` 或 GraphML `source_id` 字段，**无需重新建图**）。定义查询时动态激活的**标签合规投影子图** $\mathcal{G}^{(S_q)}$：
+$$\mathcal{V}_E^{(S_q)} = \bigl\{ e \in \mathcal{V}_E \;\big|\; \mathcal{C}_{\text{in}}(e \mid S_q) \neq \varnothing \bigr\}, \qquad \mathcal{E}_{EE}^{(S_q)} = \bigl\{ r=(u,v) \in \mathcal{E}_{EE} \;\big|\; \mathcal{C}_{\text{in}}(r \mid S_q) \neq \varnothing \bigr\}$$
+* **边界声明（Scope-Label Compliance & Provenance Boundary）**：在 $\mathcal{G}^{(S_q)}$ 上进行任意步图传播，且仅从 $\mathcal{C}_{\text{allowed}}(S_q)$ 输出原始文本块（绝不输出 LightRAG 合并后的跨阵营节点摘要文本），可从机制上保证**输出文本块的标签合规率达 100% 且具备精确原文块偏移**，同时阻断经由纯敌方关系边建立的图跳板。但本文明确区分**标签合规**与**真实语义隔离/访问控制**：若上游建库存在块级错标，仍可能产生语义污染；且下文涉及全库度数的纯度权重会带来对范围外数据变动的排序敏感性，均将在 4.5 节单独评测。
 
-#### （2）作用域纯度与特异性加权的异构图传播（`SG-CCR` 一跳特例 $\rightarrow$ `SP-PPR` 多跳通式）
-**零额外模型调用**：仅需对查询 $q$ 计算一次嵌入向量 $\mathbf{q} \in \mathbb{R}^d$，同时与预计算的归一化矩阵 `vdb_chunks`、`vdb_entities`、`vdb_relationships` 做矩阵内积，获取三模态原始相关度 $s_c(c_i) = [\cos(\mathbf{v}(c_i), \mathbf{q})]_+$、$s_e(e) = [\cos(\mathbf{v}(e), \mathbf{q})]_+$、$s_r(r) = [\cos(\mathbf{v}(r), \mathbf{q})]_+$。
+#### （2）两类受控图打分算子：一跳线性融合（`SG-CCR`）与多跳纯度加权游走（`SP-PPR`）
+**零额外对话模型调用**：仅对查询 $q$ 计算一次嵌入向量 $\mathbf{q} \in \mathbb{R}^d$，同时与预计算的归一化矩阵 `vdb_chunks`、`vdb_entities`、`vdb_relationships` 做矩阵内积，获取三模态原始相关度 $s_c(c_i) = [\cos(\mathbf{v}(c_i), \mathbf{q})]_+$、$s_e(e) = [\cos(\mathbf{v}(e), \mathbf{q})]_+$、$s_r(r) = [\cos(\mathbf{v}(r), \mathbf{q})]_+$。
 
-为抑制跨阵营/跨类别混杂枢纽节点（如“部队”“美国陆军”）在随机游走中的噪声扩散，定义实体 $e$（关系 $r$ 同理）在目标作用域 $S_q$ 下的**作用域纯度（Scope Purity）** $\rho(e \mid S_q)$ 与**纯度—特异性综合权重** $\phi(e \mid S_q)$：
-$$\rho(e \mid S_q) = \frac{|\mathcal{C}(e) \cap \mathcal{C}_{\text{allowed}}(S_q)|}{|\mathcal{C}(e)|} \in (0, 1], \qquad \phi(e \mid S_q) = \rho(e \mid S_q)^\gamma \cdot \frac{1}{\log_2\bigl(1 + |\mathcal{C}(e) \cap \mathcal{C}_{\text{allowed}}(S_q)|\bigr)}$$
-* 当 $\gamma = 0$ 且不做实体间多跳游走、仅将 Top-$M$ 激活实体 $\mathcal{E}_q$ 与激活关系 $\mathcal{R}_q$ 直接向 $\mathcal{C}_{\text{allowed}}(S_q)$ 投射线性融合时，即退化为**超高速一跳解析形式（`SG-CCR`）**：
-  $$S_{\text{SG-CCR}}(c_i \mid q, S_q) = \lambda_c \tilde{s}_c(c_i) + \lambda_e \widetilde{\sum_{e \in \mathcal{E}_q \cap \mathcal{E}(c_i)}} \frac{s_e(e)}{\log_2(1 + |\mathcal{C}(e)|)} + \lambda_r \widetilde{\sum_{r \in \mathcal{R}_q \cap \mathcal{R}(c_i)}} \frac{s_r(r)}{\log_2(1 + |\mathcal{C}(r)|)}$$
-* 当启用多跳关联（$\gamma > 0$，默认 $\gamma \in [1, 2]$）时，构建安全异构二部—实体耦合图上的行归一化纯度加权转移矩阵 $\mathbf{P}^{(S_q)}$，并将三模态匹配分与**跨阶段只读锚点实体集 $\mathcal{A}_{\text{prior}}$**（如生成 `task` 步时，从已确认的 `background` 地形与 `formation` 装备中提取的实体锚点，允许它们作为游走起点利用跨类别共现，但最终读出严格锁在 $\mathcal{C}_{\text{allowed}}(S_q)$ 内）构造个性化重启分布 $\mathbf{p}_0$，执行 $T$ 步幂迭代（$T \le 15$，稀疏矩阵耗时 $< 30\text{ ms}$）求解平稳分布 $\boldsymbol{\pi}$：
+为抑制跨阵营/跨类别混杂枢纽节点（如“部队”“美国陆军”）在检索中的噪声扩散，定义实体 $e$（关系 $r$ 同理）在目标作用域 $S_q$ 下的**作用域纯度（Scope Purity）** $\rho(e \mid S_q)$ 与**纯度—特异性综合权重** $\phi(e \mid S_q)$：
+$$\rho(e \mid S_q) = \frac{|\mathcal{C}_{\text{in}}(e \mid S_q)|}{|\mathcal{C}(e)|} \in (0, 1], \qquad \phi(e \mid S_q) = \rho(e \mid S_q)^\gamma \cdot \frac{1}{\log_2\bigl(1 + |\mathcal{C}_{\text{in}}(e \mid S_q)|\bigr)}$$
+在此基础上，设计两类**明确区分算子结构**的候选方案进行直接对照与递进消融（注：二者在频次分母与传播算子上存在明确差异，并非简化的代数特例关系）：
+* **轻量一跳来源守门融合（`SG-CCR`，无多跳随机游走）**：将 Top-$M$ 激活实体 $\mathcal{E}_q$ 与激活关系 $\mathcal{R}_q$ 沿 $\mathcal{C}_{\text{in}}(\cdot \mid S_q)$ 一次性线性投射回合法块集（同时对照纯域内逆度数权重 $\frac{1}{\log_2(1 + |\mathcal{C}_{\text{in}}|)}$ 与带纯度加权 $\phi(\cdot \mid S_q)$ 两个变体）：
+  $$S_{\text{SG-CCR}}(c_i \mid q, S_q) = \lambda_c \tilde{s}_c(c_i) + \lambda_e \widetilde{\sum_{e \in \mathcal{E}_q \cap \mathcal{E}(c_i)}} \phi(e \mid S_q)\, s_e(e) + \lambda_r \widetilde{\sum_{r \in \mathcal{R}_q \cap \mathcal{R}(c_i)}} \phi(r \mid S_q)\, s_r(r)$$
+* **多跳纯度加权个性化随机游走（`SP-PPR`）**：在安全异构二部—实体耦合图 $\mathcal{G}^{(S_q)}$ 上构造以 $\phi(e \mid S_q)$ 调制的行归一化转移矩阵 $\mathbf{P}^{(S_q)}$，将三模态匹配分与**跨阶段只读锚点实体集 $\mathcal{A}_{\text{prior}}$**（如生成 `task` 步时，从已确认的 `background` 地形与 `formation` 装备中提取的实体锚点，允许作为游走起点利用跨类别共现，但最终读出严格锁在 $\mathcal{C}_{\text{allowed}}(S_q)$ 内）构造个性化重启分布 $\mathbf{p}_0$，执行 $T$ 步幂迭代（拟测试 $T \le 15$ 的收敛性与实测毫秒级耗时）求解平稳分布 $\boldsymbol{\pi}$：
   $$\boldsymbol{\pi}^{(k+1)} = (1 - \eta)\mathbf{p}_0 + \eta \bigl(\mathbf{P}^{(S_q)}\bigr)^\top \boldsymbol{\pi}^{(k)}, \qquad S_{\text{SP-PPR}}(c_i \mid q, S_q) = \lambda_c \tilde{s}_c(c_i) + (1 - \lambda_c)\tilde{\pi}(c_i), \quad \forall c_i \in \mathcal{C}_{\text{allowed}}(S_q)$$
-  这一设计把 `SG-CCR`（零图遍历、纯矩阵投射）与 `SP-PPR`（纯度受控多跳随机游走 + 跨阶段锚点桥接）融为一体，既有极强理论美感，又天然形成内部递进消融！
+* **跨作用域统计敏感性审计说明**：因为 $\rho(e \mid S_q)$ 的分母 $|\mathcal{C}(e)|$ 包含全库关联数，当合法块 $\mathcal{C}_{\text{allowed}}(S_q)$ 保持不变、但其他作用域增删含实体 $e$ 的文档时，$\rho(e \mid S_q)$ 会变化并可能影响排序。因此实验中必须增设**纯域内权重变体（$\gamma = 0$，仅依赖 $\mathcal{C}_{\text{in}}$，完全不受范围外数据影响）**与**范围外扰动敏感性测试**，定量权衡纯度降噪收益与外部数据敏感性代价。
 
-#### （3）审核状态、血缘去膨胀与阶段槽位覆盖联合驱动的分级检索控制器
-针对想定步骤 $t$ 的结构化输入 Schema（见 [scenario.py](file:///d:/Workspace/Scenario/src/schemas/scenario.py#L32-L208) 的 `BackgroundInput`、`FormationInput`、`TaskInput`），确定性提取当前步骤的必填事实槽位集合 $R_t = \{r_1, \dots, r_m\}$（例如编成步含红方主战装备参数槽、梯队编组槽，背景步含地理地形槽、季节气象影响槽）：
-1. **同源血缘去膨胀（Lineage De-duplication）**：对 Tier-1 Chroma 召回的已审核条目，按其沉淀元数据中的原始块标识 `origin_chunk_id / source_id` 聚合——来自同一源文本块的多条派生摘要在计算有效独立证据数时最多计 1 次独立支撑，消除“同源自我佐证膨胀”。
+#### （3）审核状态、来源—槽位联合去膨胀与缺项补检分级控制器
+针对步骤 $t$ 的结构化输入 Schema（见 [scenario.py](../src/schemas/scenario.py#L32-L208) 的 `BackgroundInput`、`FormationInput`、`TaskInput`），确定性提取当前步骤的必填事实需求槽位集合 $R_t = \{r_1, \dots, r_m\}$：
+1. **来源—槽位联合去膨胀（Source-Slot Aware De-duplication）**：利用现有沉淀元数据中已传递的 `source_id` / `origin_chunk_id`，按 `(来源家族, 目标槽位 r_j)` 二元组统计有效独立支撑——**同一来源的多条改述摘要对同一槽位最多计 1 次独立验证**（堵住同源改述膨胀漏洞），但如果同一源文档块确实同时包含两个不同槽位的事实（例如既含地形参数又含气象限制），仍允许其分别计入对应槽位覆盖，避免“同源一刀切”误杀有效证据；
 2. **槽位覆盖充分性判定与缺项定向补检**：计算已审核 Tier-1 结果对槽位集合 $R_t$ 的加权覆盖率：
    $$\operatorname{Cov}(E_{\text{tier1}}, R_t) = \frac{\sum_{r_j \in R_t} w_j \cdot \mathbb{I}\bigl[\exists e \in E_{\text{tier1}}^{\text{verified}} : \operatorname{Supports}(e, r_j)\bigr]}{\sum_{r_j \in R_t} w_j}$$
-   当有效已审核独立命中不足或存在未覆盖的关键槽位 $R_{\text{miss}} \subset R_t$ 时，**仅针对缺失槽位 $r \in R_{\text{miss}}$ 构造槽位定向子查询**调用 Tier-2 的 `SP-PPR` 检索，而非拿原始笼统查询盲目全量回退。
+   当有效独立已审核命中不足或存在未覆盖的关键槽位 $R_{\text{miss}} \subset R_t$ 时，**仅针对缺失槽位 $r \in R_{\text{miss}}$ 构造槽位定向子查询**调用 Tier-2 检索（依次对比“受控词法+向量重排”、“一跳 `SG-CCR`”与“多跳 `SP-PPR`”的收益与开销）。
 
 ### 4.3 实验数据集构建方案（严防合成查询同义反复）
 
@@ -278,212 +286,284 @@ $$\rho(e \mid S_q) = \frac{|\mathcal{C}(e) \cap \mathcal{C}_{\text{allowed}}(S_q
    - **Q-Type 1：单跳细粒度事实查询（90 条）**（如具体装备射程/载荷、特定条令术语定义，测试实体/关系精确匹配对长块向量语义稀释的补偿）；
    - **Q-Type 2：同作用域多实体/跨块协同查询（110 条）**（答案需关联同一作用域内 2 个以上实体或分散在相邻章节块中的战术配合关系，测试 `SG-CCR` 与 `SP-PPR` 多跳传播增益）；
    - **Q-Type 3：跨阶段锚点条件查询（80 条）**（给定前序已确认的地形气象或编成装备实体，检索匹配的 `task` 战法行动块，测试跨阶段只读锚点安全桥接）；
-   - **Q-Type 4：红蓝强对抗与共享枢纽诱导查询（80 条）**（查询词故意包含红蓝双方均高频共现的枢纽概念如“城市防空”“反装甲火力协同”“交战规则”，专门压力测试跨阵营泄露率 `SCR`）。
+   - **Q-Type 4：红蓝强对抗与共享枢纽诱导查询（80 条）**（查询词故意包含红蓝双方均高频共现的枢纽概念如“城市防空”“反装甲火力协同”“交战规则”，专门压力测试作用域合规性与语义污染率）。
    > **[!IMPORTANT]**
    > **方法学红线**：前期探针实验中的向量线性组合查询（如 $\mathbf{q} = \operatorname{norm}(\mathbf{v}_{e_1} + \mathbf{v}_{e_2})$）仅可作为附录或小节中的**“几何可控受控探针（Controlled Geometric Probe）”**，绝不能替代正式主表中的**自然语言查询集**，以彻底杜绝审稿人关于“用实体向量拼查询天然利好实体索引”的同义反复质疑。
-2. **公开多跳 QA 多租户隔离泛化验证集（通用性补充实验，200 条）**：
-   从公开多跳基准 **MuSiQue** 或 **2WikiMultiHopQA** 中抽取 200 条多跳问题，按支撑文档与干扰文档构造模拟双阵营标签（`tenant_A / tenant_B / shared`），验证 `SP-PPR` 在通用领域同样能实现零跨租户泄露下的多跳召回提升。
+2. **公开多跳 QA 多作用域隔离泛化验证集（通用性补充实验，200 条）**：
+   从公开多跳基准 **MuSiQue** 或 **2WikiMultiHopQA** 中抽取 200 条多跳问题，按支撑文档与干扰文档构造模拟多作用域标签（`scope_A / scope_B / shared`），验证方法在通用领域下的多跳召回与作用域合规表现。
 
 ### 4.4 对照基线（Baselines）
 
 | 编号 | 基线方法 | 说明与对照目的 |
 | :---: | :--- | :--- |
-| **R1** | **Unconstrained Dense RAG** | 不加作用域过滤的全库块向量余弦检索，展示无隔离时的原始串扰基线 |
-| **R2** | **Scoped BM25 + Dense Hybrid (+ Reranker)** | 在合法块集合 $\mathcal{C}_{\text{allowed}}$ 内做词法 BM25 与稠密向量 RRF 融合（可选加轻量重排），排除“增益仅因纯稠密检索缺词法匹配”的质疑 |
-| **R3** | **Scoped Dense Chunk-Only（项目当前 `UnifiedStore` 基线）** | 严格对应现有 [unified_knowledge_store.py](file:///d:/Workspace/Scenario/src/services/unified_knowledge_store.py#L280-L301) 的 `_rank_chunks()` |
-| **R4** | **Native LightRAG（Dual-Level Global/Hybrid）** | 原生 LightRAG 双层图检索，验证共享图合并摘要与全局邻居扩展带来的高泄露率与块偏移丢失 |
+| **R1** | **Unconstrained Dense RAG** | 不加作用域过滤的全库块向量余弦检索，展示无过滤时的原始跨作用域混入基线 |
+| **R2** | **Scoped BM25 + Dense Hybrid (+ Reranker)** | 在合法块集合 $\mathcal{C}_{\text{allowed}}$ 内做词法 BM25 与稠密向量 RRF 融合并加轻量重排，**作为首要强基线**检验图传播相对成熟受控混合检索的真实边际收益 |
+| **R3** | **Scoped Dense Chunk-Only（项目当前 `UnifiedStore` 基线）** | 严格对应现有 [unified_knowledge_store.py](../src/services/unified_knowledge_store.py#L280-L301) 的 `_rank_chunks()` |
+| **R4** | **Native LightRAG（Dual-Level Global/Hybrid）** | 原生 LightRAG 双层图检索，验证共享图合并摘要与全局邻居扩展带来的跨作用域污染与块偏移丢失 |
 | **R5** | **Post-Filter GraphRAG（先全局图检索再后置过滤）** | 先在全图执行图扩展/检索，最后剔除非法块——验证敌方枢纽节点占满 Top-$K$ 预算导致的“有效召回饥饿（Recall Starvation）” |
-| **R6** | **Scoped Standard PPR（HippoRAG 2 作用域裁剪适配版）** | 在安全子图上运行标准无纯度加权二部图 PPR（即固定 $\gamma=0$、无关系路信号、无跨步锚点），精准剥离**作用域纯度加权 $\rho^\gamma$** 的核心学术贡献 |
-| **R7** | **Fixed-Count Tiered（项目当前固定条数分级检索）** | 对应现有 `TieredRetriever`（`minimum_verified_hits=2`），用于分级路由对比 |
-| **R8** | **SG-CCR（一跳特例） / SP-PPR + 槽位自适应分级（本文完整方法）** | 本文提出的一跳轻量版与多跳纯度加权完整版 |
+| **R6** | **Scoped Standard PPR（HippoRAG 2 作用域裁剪适配版，$\gamma=0$）** | 在合规子图上运行仅依赖域内度数 $\mathcal{C}_{\text{in}}$ 的标准二部图 PPR（无纯度加权 $\rho^\gamma$、无关系路信号、无跨步锚点），精准剥离**纯度加权与范围外敏感性**的权衡 |
+| **R7** | **Fixed-Count Tiered（项目当前固定条数分级检索）** | 对应现有 `TieredRetriever`（`0.65` + 内容哈希去重 + `minimum_verified_hits=2`），用于分级路由对比 |
+| **R8** | **Slot-Targeted Hybrid / SG-CCR / SP-PPR（本文递进系列）** | 依次比较“仅缺项槽位定向混合检索”、“一跳 `SG-CCR`”与“多跳 `SP-PPR`”，若图传播相对 R2+槽位补检无显著增益则如实报告并采用更简洁路线 |
 
 ### 4.5 核心评价指标与实验设计
 
 * **排序与召回质量**：`Recall@1`、`Recall@3`、`Recall@5`、`Recall@10`、`MRR`、`nDCG@5`、`nDCG@10`。
-* **隔离安全性指标**：**作用域污染率（Scope Contamination Rate, `SCR@k` $\downarrow$）**——返回结果或注入 Prompt 的上下文中包含非法阵营/非法类别信息（含混合污染摘要）的比例（本文严格为 **0.00%**）。
-* **块级溯源完整性（Provenance Integrity Rate $\uparrow$）**：返回证据具备精确原文档名、块 ID 与字符/页码偏移 `location` 的比例（本文严格为 **100.00%**）。
-* **分级调度与系统开销指标**：阶段必填槽位覆盖率（`Slot Coverage` $\uparrow$）、Tier-2 统一库回退率（在同等槽位覆盖率下越低越省时）、单次检索延迟（P50 / P95 毫秒数，拆分 Embedding 耗时与本地矩阵传播耗时）。
+* **隔离与合规三维审计指标（拆开标签合规、人工适用性与外部扰动敏感性）**：
+  - **标签合规率（Scope-Label Compliance@k $\uparrow$）**：返回块标签落入 $\mathcal{C}_{\text{allowed}}(S_q)$ 的比例（机制设计目标 100%）；
+  - **人工核验跨作用域语义污染率（Human-Verified SCR@k $\downarrow$）**：由人工抽检判断返回内容（含上游错标块或合并摘要）是否实际混入非目标阵营/类别信息；
+  - **范围外数据扰动敏感性（Out-of-Scope Rank Sensitivity $\downarrow$）**：保持目标作用域文档不变、向其他作用域增删文档后，Top-$K$ 排序的 Kendall's $\tau$ 变动或 Jaccard 偏移（专门检验 $\rho^\gamma$ 分母引入的外部敏感性）。
+* **块级溯源完整性（Provenance Integrity Rate $\uparrow$）**：返回证据具备精确原文档名、版本块 ID 与字符/页码偏移 `location` 的比例。
+* **分级调度与系统开销指标**：阶段必填槽位覆盖率（`Slot Coverage` $\uparrow$）、同源改述误停率（$\downarrow$）、Tier-2 统一库回退率、单次检索延迟（实测 P50 / P95 毫秒数，拆分 Embedding 耗时与本地矩阵传播耗时）。
 
 ---
 
-## 5. 创新点三（使用与演化层）：基于四元证据—约束依赖图的分层核验、局部单调修复与闭环沉淀方法（`EC-DVR`）
+## 5. 创新点三（使用与演化层）：基于双路证据—约束依赖图的分层核验、四动作选择性修订与受控沉淀方法（`EC-DVR`）
 
-### 5.1 问题定义与多步想定工作流痛点
+### 5.1 问题定义与多阶段方案文档演化痛点
 
-在“背景（`background`）→ 编成（`formation`）→ 任务（`task`）→ 定稿（`final`）”四步工作流中，每一步的正文生成与修订同时受三重边界约束：
-1. **用户显式结构化输入与草稿保护设定**（如所选地域、季节气象、红蓝兵种梯队、武器清单、必选战役/战术战法与交战约束）；
+在“背景（`background`）→ 编成（`formation`）→ 任务（`task`）→ 定稿（`final`）”多阶段工作流中（及可迁移的会议方案、软件发布方案等通用多阶段方案文档中），每一步的正文生成与修订同时受三重边界约束：
+1. **用户显式结构化输入与已确认设定**（定义“这次要做什么”，如所选地域、季节气象、兵种梯队、装备清单、必选战法与交战约束）；
 2. **前序已确认步骤的正文与冻结事实设定**（`CONFIRMED_CONTEXT`）；
-3. **创新点二提供的带作用域与稳定身份的外部知识证据快照包**（`[[cite:c_<sha256>]]`）。
+3. **带作用域、适用条件与稳定身份的外部资料证据快照包**（`[[cite:c_<sha256>]]`）。
 
-当前系统存在三大亟待突破的瓶颈：
-* **引用“有号无实”（形式校验 vs. 语义/阵营忠实度鸿沟）**：[citation_service.py](file:///d:/Workspace/Scenario/src/services/citation_service.py#L55-L124) 只检查 `c_<sha256>` 是否存在于当前请求的 `_available` 字典中，无法识别模型“张冠李戴”（所引原文并不支持该句战术参数）或在红方兵力运用句中误引蓝方继承上下文来源（当 `FINAL` 或跨步继承来源池含红蓝双方已确认来源时尤为突出！见 [scenario_generator.py](file:///d:/Workspace/Scenario/src/agents/scenario_generator.py#L98-L103)）。
-* **级联修改“牵一发而毁全身”**：[scenario_repository.py](file:///d:/Workspace/Scenario/src/repositories/scenario_repository.py#L206-L216) 在上游步骤输入发生任何变更时，将下游全部已确认步骤粗粒度置为 `STALE`；修订模式 `revise_agent` 也要求重吐整步完整正文，不仅 Token 消耗高，还极易改坏未受影响的合格段落（非预期回归修改）。
-* **闭环沉淀缺乏核验把关与血缘防膨胀**：未经忠实度核验的回退块或生成推荐若无差别进入快检索层，且不记录原始块血缘，会放大噪声与同源重复计数。
+结合仓库代码实测与最小复现检查，当前系统存在三大核心学术瓶颈：
+* **引用“编号有效”与“现行适用/语义蕴含”未分离**：[citation_service.py](../src/services/citation_service.py#L55-L124) 仅校验 `c_<sha256>` 是否在候选集 `_available` 中；`source_snapshot` 的身份包含内容与出处但不包含分数和审核状态（ID 相同不保证审核状态相同，ID 不同不保证正文不同），也无法识别“张冠李戴”（如引用“甲厅 80 座”去支撑“甲厅 120 座”）或在跨步继承来源池（见 [scenario_generator.py](../src/agents/scenario_generator.py#L98-L103)）中发生阵营错配。**编号有效、当时可追溯、如今适用、语义支持必须分别判定**，不能用显示序号 `[1]` 跨步骤对齐。
+* **要求或证据变更后的“同源异判”与“隐式推论漏改”难题**：当上游已确认输入改变时，[scenario_repository.py](../src/repositories/scenario_repository.py#L206-L216) 将后续步骤标为 `STALE` 并清除确认（**保留历史正文**供人工审阅修订），`revise` 模式则向模型提供当前正文、来源和已确认上下文并返回整步完整内容（返回整步不等于改动整步，但缺乏受影响范围定位与改动约束）。更关键的是，当**外部资料更新**（统一库发布指针切换）或**用户要求变更**时，同一来源在多处被引用或推导，**不应统一处理**：
+  - 例如外部资料 B 替代旧资料 A（新规工作日日间仍为 80 座、晚间改为 70 座、周末另行通知）：历史回顾页应原样保留（`KEEP`），日间现行安排仅需换引文（`RECITE`），晚间安排连带容量推论必须改正文及引文（`REVISE`，且不能擅自篡改已确认人数），周末安排因缺乏有效依据必须提交人工裁决（`REVIEW`）；
+  - 反向对照：资料不变，仅将已确认需求（如兵力/人数或装备参数）调整，则原始资料句及其引文应保持不变，但未显式带引文的下游容量/协同推论必须联动修订。
+  **按来源批量替换会误改，按文字差异搜索又会漏掉无直接引文的推论。**
+* **闭环沉淀需严守审核与血缘边界**：自动沉淀条目默认 `verified=false`，未决内容（`REVIEW`）或未经忠实度核验及用户确认的生成片段不应进入快检索事实池。本文明确将知识沉淀定位为**受控工程闭环与可选对比实验项**，不将其单独包装为核心学术创新。
 
 ### 5.2 核心方法原理与数学形式化
 
-#### （1）四元异构证据—约束依赖图（`ECCG`）构建
-为当前想定场景动态维护一张显式的有向无环依赖图 $\mathcal{G}_{\text{dep}} = (\mathcal{V}, \mathcal{E}_{\text{dep}})$，包含四类异构节点：
-1. **硬约束节点 $\mathcal{V}_H$**：由当前步及前序已确认步的 Pydantic 输入字段路径（如 `formation.red.weapons`、`background.season`、`task.constraints`）及前序已确认实体集合构成，具有最高不可违背优先级；
-2. **外部证据节点 $\mathcal{V}_P$**：创新点二输出并被候选池收录的 `CitationSource` 快照（含正文、`id`、`category`、`side`、源块 `chunk_id`）；
-3. **原子断言节点 $\mathcal{V}_A$**：从步骤生成正文各段落提取的最小可核验陈述句/子句，显式划分为三类认识论类型：
-   - `Fact-Claim`（客观参数、条令原则、地理气象事实——**必须有 $\mathcal{V}_P$ 支撑且带有效引用标记**）；
-   - `Constraint-Claim`（兵力编组、部署位置、阶段触发/终止条件——**必须与 $\mathcal{V}_H$ 一致且不超界**）；
-   - `Assumption-Claim`（想定推演态势设定——**允许在无外部文献时合理推演，但严禁与 $\mathcal{V}_H \cup \mathcal{V}_P$ 矛盾，且严禁伪造引用标记**）；
-4. **段落区间节点 $\mathcal{V}_S$**：对应 Markdown 正文的章节/自然段切分区间 $p_1, \dots, p_L$，是局部重写补丁的最小替换粒度。
+#### （1）双路四元异构证据—约束依赖图（`ECCG`）构建
+为当前多阶段方案文档动态维护显式依赖图 $\mathcal{G}_{\text{dep}} = (\mathcal{V}_H \cup \mathcal{V}_P \cup \mathcal{V}_A \cup \mathcal{V}_S, \mathcal{E}_{\text{cite}} \cup \mathcal{E}_{\text{deriv}})$（注：依赖边与资料生效/替代规则为**拟新增的研究标注与提取模块**，不假设现有数据库已具备）：
+1. **四类节点**：
+   - **硬约束节点 $\mathcal{V}_H$**：当前步及前序已确认步的结构化输入字段路径（如 `formation.red.weapons`、`background.season`、`task.constraints`）与已确认核心要求，具有最高受保护优先级（**系统严禁擅自修改已确认用户输入来凑齐一致性**）；
+   - **外部证据节点 $\mathcal{V}_P$**：带来源家族、发布版本、原文位置、引用身份（`c_<sha256>`）、适用时间与适用对象的证据快照；
+   - **原子断言位置节点 $\mathcal{V}_A$**：按 `步骤 + 正文版本 + 段落 + 字符区间` 精细定位的最小可核验陈述（同一句同时含客观事实与推论时拆开；跨版本按内容与上下文对齐，不单靠字符偏移），显式标注语境角色与认识论类型：
+     - `Historical-Record`（历史回顾陈述——引用当时依据，不随现行公告改写）；
+     - `Fact-Claim`（现行客观参数、条令原则、地理气象事实——需现行适用 $\mathcal{V}_P$ 支撑）；
+     - `Constraint-Claim` / `Derived-Conclusion`（结合硬约束 $\mathcal{V}_H$ 与事实前提推出的兵力编组、容量/协同结论——必须与前提及约束相容）；
+     - `Assumption-Claim`（合理态势推演——允许无外部文献，但不得与 $\mathcal{V}_H \cup \mathcal{V}_P$ 矛盾或伪造引用）；
+   - **段落区间节点 $\mathcal{V}_S$**：Markdown 正文自然段/章节区间 $p_1, \dots, p_L$。
+2. **两类显式解耦的依赖关系表（核心机制）**：
+   - **引文沿用边 $\mathcal{E}_{\text{cite}}$**：记录断言位置引用了哪些原文快照或继承了前序哪一处引文；
+   - **结论推导边 $\mathcal{E}_{\text{deriv}}$**：记录断言结论使用了哪些已确认要求、客观事实或前序结论（保留数字、单位、日期、限定条件与否定词），并区分 **合取联合支撑（`AND-Edge`）** 与 **析取可替代支撑（`OR-Edge`）**。
+   *评估纪律*：实验先用人工标注依赖图测方法上限，再评测从保存快照和正文自动提取的依赖图，量化缺边、错边对下游决策的影响；人工依赖绝不充当端到端自动方法的输入。
 
-依赖边区分 **合取前提（`AND-Edge`）**（如某战术协同断言同时依赖“红方某型防空导弹参数证据”与“编成步已列装该装备约束”，任一失效则断言失效）与 **析取替代支撑（`OR-Edge`）**（多条可互换证据支撑同一通用原则，仅当全部支撑失效时断言才标为失真）。
+#### （2）“符号优先、神经补充”的分层核验器与双入口变更检测
+1. **双入口变更检测**：
+   - **要求差异入口**：对比新旧正式结构化输入与已确认上下文，锁定变更的硬约束子集 $\Delta \mathcal{V}_H$；
+   - **证据差异入口**：对比新旧资料内容、适用时间/对象与明示替代关系，锁定变更的证据子集 $\Delta \mathcal{V}_P$（**仅换版本号不等同于事实更新**；找不到跨版对应/替代关系时列为待核，不自行宣布旧文作废）。
+2. **两级漏斗式核验（分别判定编号、时效、适用性与语义支持）**：
+   - **L1 确定性符号硬核验（0 LLM 开销，毫秒级拦截）**：① 跨阶段兵力与装备闭包校验（拦截“无中生有调兵/越级调装备”）；② 引用语法、版本有效性、适用时间/对象及阵营作用域对齐校验（复用点一主语算子，拦截红方行动断言误引蓝方证据）；③ 必填输入槽位显式落地校验；④ 伪造引用与裸数值事实检查；
+   - **L2 定向神经语义核验**：仅对通过 L1 的带引用 `Fact-Claim`、跨步高敏推论及变更命中断言，调用轻量判别器（`mini_model` 结构化 NLI 或本地轻量 NLI 如 MiniCheck）判定适用证据集合与前提能否共同支持完整陈述（`ENTAIL / NEUTRAL / CONTRADICT`），并核对比较型/条件型推论（如容量与人数、装备射程与作战距离）。**未找到支持不等于已证伪**。
 
-#### （2）“符号优先、神经补充”的分层核验器（Hierarchical Neuro-Symbolic Verifier）
-为兼顾核验精度与线上低延迟/低成本，采用两级漏斗式诊断：
-* **L1 确定性符号硬核验（0 LLM 开销，毫秒级拦截）**：
-  1. **跨阶段兵力与装备闭包校验（Entity & Weapon Closure）**：解析 `task` / `final` 步正文出现的番号、梯队规模与武器型号，核对是否属于 `formation` 步已确认的红蓝编成清单（拦截“无中生有调兵/越级调装备”）；
-  2. **引用语法与阵营作用域对齐校验（Citation Scope Alignment）**：检查每个引用锚点 `[n](#source-c_...)` 所在句的主体阵营（复用点一的 `side_details` 主语算子！）与所引 `CitationSource.metadata["side"]` 是否兼容——**严禁红方行动断言引用 `blue` 来源，严禁蓝方行动断言引用 `red` 来源**；
-  3. **必填输入槽位显式落地校验（Input Slot Realization）**：核对用户显式勾选的地形、季节、装备、核心目标与交战约束是否在对应步骤正文中全部显式体现；
-  4. **伪造引用与裸事实检查**：标记无效引用 `〔来源未核验〕` 及含精确技术数值却无引用支撑的裸 `Fact-Claim`。
-* **L2 定向神经语义核验（仅针对通过 L1 的带引用 `Fact-Claim` 及跨步高敏断言对）**：
-  调用轻量判别器（`mini_model` 结构化 NLI 提示词或本地轻量 NLI 模型如 MiniCheck），批量判定 $(\text{SourceContent}(v_p), \text{Claim}(v_a)) \mapsto \{\texttt{ENTAIL}, \texttt{NEUTRAL}, \texttt{CONTRADICT}\}$，以及当前步断言与前序已确认核心摘要是否发生语义冲突（如背景确认“暴雨低能见度”，任务步却写“晴朗高空目视侦察”）。
+#### （3）引文/结论双路差异化传播、四动作语境决策与受控局部修订
+不同于把所有依赖边统一打上“失效”标签的粗粒度传播，`EC-DVR` 让**引文变化**与**结论变化**沿不同路径传播，并在每个断言位置按语境独立决策最小充分动作：
 
-#### （3）最小受影响域定位与违约势单调下降局部修复（Minimal Monotonic Patch Repair）
-无论是**初次生成后的核验不通过**，还是**用户微调上游参数（如仅将编成步红方某型火炮替换为远程火箭炮）触发的跨步同步**：
-1. **最小失效闭包传播定位**：设发生变更的硬约束节点或未通过核验的节点集合为 $\Delta \mathcal{V}_0$，沿 `ECCG` 的有向边（区分 `AND / OR` 激活条件）正向传播，精确锁定受影响断言集 $\mathcal{V}_A^{\text{aff}}$ 及其所在的**最小受影响段落子集** $\mathcal{K} = \{p_r \in \mathcal{V}_S \mid \text{claims}(p_r) \cap \mathcal{V}_A^{\text{aff}} \neq \varnothing\}$，而其余段落 $\mathcal{V}_S \setminus \mathcal{K}$ 被锁定为**只读受保护区（Frozen Spans）**。
-2. **故障分型路由（含反向回调创新点二补检）**：
-   - 若违约原因为 `MISSING_EVIDENCE` 或 `UNSUPPORTED_FACT`（新换装的武器或新地形缺少参数/战法依据），**自动构造定向补检请求回调创新点二 `SP-PPR`**，将新召回证据快照注入候选池后再生成局部补丁；
-   - 若违约原因为 `SCOPE_MISMATCH`、`ENTITY_OUT_OF_CLOSURE` 或 `CONSTRAINT_OMISSION`，直接携带结构化违约诊断单生成针对 $\mathcal{K}$ 的局部段落替换补丁。
-3. **单调接受门控（Monotonic Acceptance Gate）**：
-   定义文档状态 $\mathcal{T}$ 的加权违约势函数：
-   $$\Phi(\mathcal{T}) = w_{\text{L1}} N_{\text{L1-viol}}(\mathcal{T}) + w_{\text{L2-contra}} N_{\text{contra}}(\mathcal{T}) + w_{\text{L2-unv}} N_{\text{unverified}}(\mathcal{T}), \qquad (w_{\text{L1}} \gg w_{\text{L2-contra}} > w_{\text{L2-unv}} > 0)$$
-   对局部补丁合并后的候选新文本 $\mathcal{T}'$（其中 $\forall p \notin \mathcal{K}, \mathcal{T}'[p] \equiv \mathcal{T}[p]$ 字节级恒等），重新执行核验。**仅当 $\Phi(\mathcal{T}') < \Phi(\mathcal{T})$ 且未引入任何新增 L1 硬违约时接受补丁**（最多迭代 $B_{\text{max}} = 2$ 轮）；若达上限仍未满足，则保留已持久化的上一有效版本并向前端返回明确诊断提示，100% 契合项目“失败保留已有有效结果”的可靠性原则。
+1. **双路差异化传播规则**：
+   - **路径 A（仅引文失效、事实值未变）**：沿引文沿用边 $\mathcal{E}_{\text{cite}}$ 检查沿用该引文的后续位置（触发 `RECITE` 或 `KEEP`），**不强制重写使用该事实值推出的下游结论**；
+   - **路径 B（事实值、限定条件或已确认要求变化）**：沿结论推导边 $\mathcal{E}_{\text{deriv}}$ 重查所有依赖该前提的结论（**即使该位置没有显式引用标记**）；若某位置存在独立且仍有效的 `OR` 替代支撑且语义与引文均未变，传播在此停止；若某前提处于未决态（`REVIEW`）且下游无其他独立支撑，则下游结论联动标为 `REVIEW`；
+   - **漏边防呆抽查**：对未被依赖边命中的高相关区域做抽查核对，防止将漏建的依赖边误当作“不受影响”。
+2. **按位置判定的四动作决策契约 $\mathcal{O}$**：
 
-#### （4）核验门控的血缘保持异步知识沉淀闭环
-改造 [knowledge_deposition_service.py](file:///d:/Workspace/Scenario/src/services/knowledge_deposition_service.py)：仅将**实际在核验通过的正文中被忠实引用的统一库证据块**（及用户采纳确认的战法/目标推荐）送入沉淀队列，并在 Chroma 元数据中显式写入 `origin_revision` 与 `origin_chunk_id`（精确关联创新点一的源块 ID），实现**“建库块身份 → 检索受控路由 → 生成忠实核验 → 沉淀血缘回流 Tier-1”**的完整数据闭环。
+| 充分条件（按具体断言位置与语境判定） | 拟议动作 | 边界与禁止事项 |
+| :--- | :---: | :--- |
+| 正文与当前要求相容，所需支持仍完整，原引文仍适用（含历史回顾引用当时依据）或该位置无须外证 | `KEEP` | 正文和引文不动；**`KEEP` 仅代表该位置免改，不代表跳过步骤重新确认** |
+| 正文陈述仍成立，但原引文需调整且存在可核查的等价适用支持 | `RECITE` | 只调引文，正文逐字保持；单纯显示编号重排不计为修订 |
+| 旧正文与明确新要求或现行适用证据冲突，能确定更正内容且不代替用户作新决定 | `REVISE` | 修改相应陈述及必要引文，同步复查下游推论与必答事实；**严禁擅自改动已确认用户输入** |
+| 时效不明、关键前提缺失、有效证据相互冲突、必须另作方案选择，或拟改动受保护输入 | `REVIEW` | 输出待核位置、原因、已有新旧证据与差异说明，**严禁伪装为已解决状态** |
 
-### 5.3 实验数据集构建方案（`MilScenario-Workflow` 基准集）
+3. **缺证回调补检与必答保留门控的局部补丁验收**：
+   - **故障分型与定向补检**：仅当核验诊断为证据缺失（`MISSING_EVIDENCE / UNSUPPORTED_FACT`）时，在固定候选库内构造定向子查询回调创新点二补检；
+   - **带必答事实保护的局部补丁验收门控（堵住“删句降违约”漏洞）**：
+     定义文档状态 $\mathcal{T}$ 的加权违约势函数：
+     $$\Phi(\mathcal{T}) = w_{\text{L1}} N_{\text{L1-viol}}(\mathcal{T}) + w_{\text{L2-contra}} N_{\text{contra}}(\mathcal{T}) + w_{\text{L2-unv}} N_{\text{unverified}}(\mathcal{T}), \qquad (w_{\text{L1}} \gg w_{\text{L2-contra}} > w_{\text{L2-unv}} > 0)$$
+     对仅修改判定为 `RECITE / REVISE` 的目标区间所生成的候选文本 $\mathcal{T}'$，重新执行核验。接受补丁必须**同时满足三项硬条件**：
+     1. 违约势严格下降：$\Phi(\mathcal{T}') < \Phi(\mathcal{T})$ 且零新增 L1 硬违约；
+     2. **必答事实与受保护要求不降级**：$\operatorname{ReqRecall}(\mathcal{T}') \ge \operatorname{ReqRecall}(\mathcal{T})$，严禁通过删除含必答信息或删去争议句来人为压低 $\Phi$；
+     3. **未决项保留与失败回退**：凡标记为 `REVIEW` 的位置保持显式待审标记不强行自动改写；最多迭代 $B_{\text{max}} = 2$ 轮，未通过则保留上一已持久化有效版本并返回结构化诊断单，100% 契合项目“失败保留已有有效结果”原则。
 
-基于项目真实的 [elements_red.json](file:///d:/Workspace/Scenario/src/config/elements_red.json)、[elements_blue.json](file:///d:/Workspace/Scenario/src/config/elements_blue.json) 要素词表与 11 部领域文献，构建两套评测集：
-1. **端到端多阶段想定生成基准（60 组完整四步想定任务）**：覆盖山地进攻、城市联合防空、岛屿/濒海联合火力打击、特种破袭、机动防御、后装保障等多样化规模与气象条件，评测四步全链路一次生成与核验修复质量。
-2. **受控上游变更与错误注入修订基准（80 组扰动修复任务）**：在已确认的四步想定快照基础上，构造 4 类各 20 组的受控测试场景：
-   - **M1 装备/兵力局部替换**（如修改 `formation.red.weapons` 中的 1 项主战武器，测试 `task` 与 `final` 步是否仅精准更新涉及该武器的协同段落并触发新武器补检）；
-   - **M2 环境气象突变**（如将 `background` 的能见度/降水由晴朗改为强电磁干扰+暴雨，测试航空侦察与火力引导段落的一致性传播更新）；
-   - **M3 交战规则与约束收紧**（如在 `task.constraints` 新增“严禁毁伤民用基础设施/限制重型面杀伤火炮”）；
-   - **M4 负向控制组（纯措辞微调/无事实变更 + 人工注入伪引用/跨阵营引用样本）**：检验核验器的精确查准率，以及非受影响段落是否做到 **0% 误改**。
+#### （4）受控血缘异步知识沉淀闭环（工程扩展项）
+改造 [knowledge_deposition_service.py](../src/services/knowledge_deposition_service.py)：仅将**经核验通过且用户显式确认的正文中实际忠实引用的证据块**（绝不包含 `REVIEW` 未决项或未确认草稿）送入有界异步沉淀队列，保持 `verified=false` 待人工批准，并复用/补齐 `origin_revision` 与 `origin_chunk_id` 元数据，使建库、检索与使用层形成完整血缘闭环。
+
+### 5.3 实验数据集构建方案（自然样本 + 成对干预 + 跨领域迁移）
+
+基于项目真实要素词表 [elements_red.json](../src/config/elements_red.json)、[elements_blue.json](../src/config/elements_blue.json) 与 11 部领域文献，并严格分开**自然样本**与**成对干预样本**，另增设**非军事可迁移验证域**：
+
+1. **自然修订事件审计集（若获授权脱敏抽取）**：连续抽取真实多步修订事件（不挑选“能展示效果”的案例），用于估计跨步来源复用率、同源异判发生率、未注明时效比例与人工回查耗时。若缺乏真实外部资料变更记录，则明确将“自然要求变更”与“模拟来源变更”分开报告，或如实界定为“受控可行性研究”，不声称生产实测节时。
+2. **成对干预修订基准集 `MilScenario-Workflow`（60 组端到端生成 + 100 组受控变更修订）**：
+   固定同一旧稿，构造 5 类各 20 组的成对干预（只给系统新旧材料，绝不给金标动作与受影响位置）：
+   - **M1 装备/兵力局部替换（只改已确认要求）**：测试 `task` / `final` 步中原始资料引文保持不变、依赖推论精准联动更新并触发缺证补检；
+   - **M2 环境气象突变（只改已确认要求）**：测试强电磁干扰/暴雨等前置条件变更后的跨步隐式推论识别（含未显式出现原关键词的段落）；
+   - **M3 交战规则与约束收紧（要求与证据协同约束）**：新增受保护硬约束，测试系统不擅自修改用户输入并在需另作方案选择时正确触发 `REVIEW`；
+   - **M4 负向控制与错误注入（纯措辞/仅版本号变更 + 伪引用/阵营错配注入）**：验证“文本不同、判法相同”“仅换版本号不乱改”及核验器查准率；
+   - **M5 外部资料版本更新与同源异判（核心新增组）**：更新同一源文档的新版适用条件，在单次事件内同时覆盖 `KEEP`（历史回顾）、`RECITE`（正文不变换引文）、`REVISE`（冲突改正文）、`REVIEW`（新规未覆盖/证据冲突）及多证据 `AND / OR` 替代支撑。
+3. **非军事可迁移对照集（至少 1 个独立领域，如会议筹备方案 / 软件发布方案，30–40 组事件）**：使用独立作者、模板与版本链（绝不做军事名词字符串替换），检验核心方法在通用多阶段方案文档上的领域无关性。
+4. **先验量化“同源统一策略”的理论误差下界**：对同一次变更中共用旧出处的多个断言位置构成组 $g$，设位置 $i$ 的金标允许动作集合为 $A_i$（定义为最小充分操作，不把 `REVIEW` 视作万能答案）。任何强制同组共用同一动作的策略，其最少错判数下界为：
+   $$\operatorname{min\_errors}(g) = |g| - \max_{a \in \mathcal{O}} \operatorname{count}(i \in g \text{ s.t. } a \in A_i)$$
+   在数据集中先报告 $\sum \operatorname{min\_errors} / \sum |g|$ 与可复用组占比（注：该下界仅针对“强制同源同动作”策略，不能自动推出新方法优于逐位置强基线）。
 
 ### 5.4 对照基线（Baselines）
 
+所有生成与修订对照严格固定同一基座模型版本、可读材料、上下文上限与最大调用预算，并先在**固定证据池**测判定，再开放同等预算的补检测端到端结果：
+
 | 编号 | 基线方法 | 说明与对照目的 |
 | :---: | :--- | :--- |
-| **G1** | **Vanilla Workflow（项目当前生成与 `STALE` 整步重写基线）** | 当前 `LangChainScenarioGenerator` + `CitationStream`（仅验 ID）+ 上游变更后整步重生成 |
-| **G2** | **Prompt Self-Refine / Reflexion（同调用预算大模型自反思）** | 不建 `ECCG`、不做 L1 符号校验与局部锁定，直接让同一生成模型按相同最大轮数（$B_{\text{max}}=2$）自我检查重写整步，排除“增益仅因多调了两次模型” |
-| **G3** | **Full-Step Rewrite + Neuro-Symbolic Verifier** | 使用本文完全相同的 L1+L2 核验诊断反馈，但每次重写整步全文而非锁定最小受影响段落 $\mathcal{K}$，隔离**局部最小域补丁机制**的贡献 |
-| **G4** | **Paragraph-Graph Local Edit（LEDGER 思想适配基线）** | 仅建模文档段落间文本相似/引用依赖做局部编辑，不含硬约束层级、阵营作用域核验、单调接受门控与缺证回调补检 |
-| **G5** | **EC-DVR w/o Retrieval Callback（无缺证回调补检）** | 遇到新装备/新约束缺外部依据时仅靠模型内部参数知识硬改，验证**点三反向回调点二闭环**的必要性 |
-| **G6** | **EC-DVR（本文完整方法）** | `ECCG` 依赖图 + L1/L2 分层核验 + 缺证回调 `SP-PPR` + 单调接受最小局部修复 |
+| **G0** | **Current Workflow & Human Path（项目现有流程）** | 上游正式变更标 `STALE` 后按现有流程人工修订与确认，另测 `revise` 整步返回与整步重生成参照（**绝不把 `STALE` 歪曲为强迫重写**；分别统计重发文本量与实际改动量） |
+| **G1** | **Naive ID/Keyword Match（朴素来源反查与关键词匹配）** | 按来源 ID 反查或字段匹配后按出处统一动作处理，排除方法仅胜过极弱基线的质疑 |
+| **G2** | **Prompt Self-Refine / Reflexion（同预算整步自反思）** | 不建 `ECCG` 与 L1 校验，在相同最大迭代轮数（$B_{\text{max}}=2$）下自我检查重写 |
+| **G3** | **Full-Context Per-Location Judge（全上下文逐位置独立判定）** | **核心反解释强基线**：给同一模型完整上下文、旧稿、新要求、新旧资料、适用条件与四动作（`KEEP/RECITE/REVISE/REVIEW`）逐处独立判定，不显式做双路传播——精准检验收益是否仅来自更好提示词与四动作定义 |
+| **G4a** | **Single-Channel Dependency Propagation（单一依赖统一传播）** | 使用同一份含结构、语义、来源与字段的依赖表，统一传播单一“失效”标记后再调用相同判定器，精准隔离**引文/结论双路传播与 `OR` 停止规则**的净增益 |
+| **G4b** | **文献强基线适配版（LEDGER / CLAIMWRITER 思想适配）** | 分别适配 **LEDGER** 的语义+结构依赖上下文选择 [14] 与 **CLAIMWRITER** 的来源关联局部报告修订 [22]，**并赋予两者相同的 `RECITE` 与 `REVIEW` 选项**（标注“适配版”，不称原论文复现） |
+| **G5** | **EC-DVR w/o Retrieval Callback（无缺证回调补检）** | 关闭向创新点二的定向补检回调，验证点三反向回调点二闭环的必要性 |
+| **G6** | **EC-DVR（本文完整方法）** | 双路 `ECCG` + L1/L2 分层核验 + 引文/结论双路传播与四动作决策 + 缺证回调 + 必答保留门控局部修订 |
 
-### 5.5 核心评价指标
+### 5.5 核心评价指标与人工复核效率实证
 
-* **事实与约束一致性指标**：
-  - **全约束满足率（Constraint Satisfaction Rate, `CSR` $\uparrow$）**：步骤必选要素、编成装备闭包与交战约束全部满足的比例；
-  - **跨阶段矛盾率（Cross-Stage Contradiction Rate, `CSCR` $\downarrow$）**：下游正文与已确认上游设定发生实体、环境或时间线冲突的比例；
-* **可溯源引用质量指标（遵循 ALCE 国际评测标准）**：
-  - **引用精确率 / 召回率 / F1（`Citation Precision / Recall / F1` $\uparrow$）**：所引 `c_<sha256>` 原文真实蕴含对应 `Fact-Claim` 的比例，以及所有客观事实断言具备真实蕴含引用的比例；
-  - **引用阵营合规率（Citation Scope Compliance $\uparrow$）**：杜绝红方断言误引蓝方证据的比例；
-* **修订稳定性与成本指标（点三最具辨识度的硬核指标）**：
-  - **受影响段落定位 F1（`Impact Localization F1` $\uparrow$）**：对比人工标注的真实受影响段落集合；
-  - **非受影响段落保持率（Unaffected Paragraph Retention, `UPR` $\uparrow$） / 误改率（`UER` $\downarrow$）**：无需修改的合格段落保持完好（字符编辑距离或语义等价）的比例（`EC-DVR` 对锁定区实现 **100% 保持 / 0% 误改**，而整步重写基线通常发生大面积漂移）；
-  - **修订输出 Token 节省率（`Token Saving %` $\uparrow$）与端到端修复耗时**；
-* **跨会话沉淀自演化指标**：连续模拟运行 $N$ 个想定会话（含模拟人工审核通过环节）过程中，Tier-1 已审核可靠命中率的增长曲线与 **Tier-2 统一库回退率的单调下降曲线**。
+严格遵循**“先看正确性 $\rightarrow$ 再看分歧识别 $\rightarrow$ 再看人工与系统代价 $\rightarrow$ 最后查明原因”**的四级指标体系，彻底杜绝以“程序自选冻结区零误改”或“删句降违约分”刷分：
+
+1. **第一优先级：正确性与必答保护**
+   - **关键遗漏率（$\downarrow$）**：至少存在一项关键错误既未修改也未明确送审（`REVIEW`）的事件数 / 含关键改动的事件数；
+   - **审阅后残余关键错误整稿率（$\downarrow$）** 与 **必答事实保留率（$\uparrow$）**；
+   - **全约束满足率（`CSR` $\uparrow$）**、**跨阶段矛盾率（`CSCR` $\downarrow$）** 与 **ALCE 引用忠实度（`Citation Precision / Recall / F1` $\uparrow$）**、**引用作用域合规率（$\uparrow$）**。
+2. **第二优先级：同源异判与隐式推论能力**
+   - **同源异判组全对率（$\uparrow$）**：组内所有位置的动作、修改后内容与所需证据均合格的组数 / 不存在共同合格动作的组数（按组大小分层，另报同源同判对照）；
+   - **无直接引文推论漏改率（$\downarrow$）**、**缺证与矛盾混淆矩阵**。
+3. **第三优先级：真实无关区误改率与代价（严禁自证循环）**
+   - **人工认定无关位置正文误改率（$\downarrow$）** 与 **只需换引文（`RECITE`）位置的正文误改率（$\downarrow$）**：**必须以人工标注的真实无关位置/纯换引文位置为分母**，绝不以算法自己预测的冻结区为分母；
+   - **系统开销**：实际改动字数 vs 重发文本量、总模型调用量/Token 成本、重试与全量回退率、依赖提取与维护成本、未完成/超时数（不得从分母剔除）；
+   - **跨会话沉淀观测（工程扩展项）**：多会话模拟中 Tier-1 有效命中率与 Tier-2 回退率的变化趋势（作为实测观测曲线而非预断单调下降）。
+4. **应用实证：小规模人工复核交叉试验（检验是否真的节省人工）**
+   - 用同一批候选修订稿制作两种审阅呈现（固定算法输出，避免界面与算法变量混杂）：① 按章节逐条显示；② **按来源集中展示新旧资料差异一次、下列所有涉事位置及各自时效/动作且支持逐处独立驳回**（共享查阅成本而非批量批准结论），另设现有流程人工修订参照；
+   - 审阅者分组交叉并随机交换同等难度方案顺序，由盲评独立评审检查终稿。记录**有效复核分钟数（含退回改稿、失败回退与最终全文复读）**、回查原文次数、遗留关键错误率与误接受率。仅当在关键错误增量不超预设容忍界限 $\delta$ 下确实显著缩短复核时间（超过最小有意义节时 $m$），才主张应用复核提效；若只省 Token 未省人工时间，如实按算力优化表述。
 
 ---
 
-## 6. 全链路递进验证、方法学防泄漏准则与审稿人高频质疑预案
+## 6. 全链路归因与递进验证、方法学防泄漏准则与审稿人高频质疑预案
 
-### 6.1 证明“三点有机递进而非拼凑”的全链路阶梯实验（End-to-End Staircase Matrix）
+### 6.1 证明“三点有机递进而非拼凑”的上限归因与全链路阶梯实验
 
-除各章独立实验外，在论文第 5 章末尾（或第 6 章综合验证）设计如下 **5 组端到端全链路阶梯对照表**，用同一批多步想定任务一次性证明三点之间的强因果增益：
+#### （1）前置核心实验：上游瓶颈 Oracle 上限归因分析（先诊断、再建模）
+在跑完整三阶段端到端系统之前，先做两组控制变量上限实验，以实证数据回答“点一错标和点二漏检究竟解释了多少下游生成与修订失败”：
+* **Oracle-Tag（人工金标作用域替换点一预测）**：固定检索与生成修订，量化建库错标对下游检索污染和修订误判的上限影响；
+* **Oracle-Evidence（人工完整证据替换点二检索）**：固定生成与修订，量化检索漏检对下游关键遗漏和伪引用的上限影响。
+* **诚实降级原则**：上限实验结果仅反映误差归因上限，不直接等同于真实部署收益。若某上游环节在真实样本中对下游影响微弱（例如简单修改一条回退规则或受控词法+向量重排即可抹平大部分差距），则在学位论文中将其如实定位为**数据质量/检索工程基线**，将核心学术篇幅聚焦于边际收益最显著的环节，绝不为了凑齐三点而强行夸大无效复杂度。
 
-| 系统配置组 | 建库分类底座（阶段 1） | 图谱与分级检索（阶段 2） | 生成核验与修复（阶段 3） | 核心观测科学结论 |
+#### （2）全链路阶梯对照矩阵（End-to-End Staircase Matrix）
+用同一批多步方案任务执行以下 5 组递进对照（下表右侧列为**待检验的观测目标与科学假设**，非预先填入的实验结论）：
+
+| 系统配置组 | 建库分类底座（阶段 1） | 图谱与分级检索（阶段 2） | 生成核验与修订（阶段 3） | 待检验的核心科学假设与观测目标 |
 | :---: | :--- | :--- | :--- | :--- |
-| **Sys-0（裸基线）** | 文档级默认粗标签 | 受控单路块检索（`UnifiedStore`） | 当前生成链 + 整步重写 | 暴露跨界块污染、多跳漏检、伪引用与级联重写破坏 |
-| **Sys-1（+点一）** | **本文 `CP-DCH`** | 受控单路块检索（`UnifiedStore`） | 当前生成链 + 整步重写 | 衡量上游细粒度块作用域净化对下游零串扰与准确率的底座增益 |
-| **Sys-2（+点一+原生图对照）** | **本文 `CP-DCH`** | 原生无隔离图扩展 | 当前生成链 + 整步重写 | 反面对照：证明即使块标签干净，共享图无纯度守门仍导致严重跨阵营泄密 |
-| **Sys-3（+点一+点二）** | **本文 `CP-DCH`** | **本文 `SP-PPR` + 槽位分级** | 当前生成链 + 整步重写 | 衡量安全激活 3.9 万实体与 7.2 万关系后，事实覆盖率与引用候选质量的跃升 |
-| **Sys-4（完整闭环：+点一+点二+点三）** | **本文 `CP-DCH`** | **本文 `SP-PPR` + 槽位分级** | **本文 `EC-DVR` + 血缘沉淀** | 全链路最优：同时达成 **0% 检索串扰、高引用忠实度、低跨步矛盾率与最小 Token 局部修复** |
+| **Sys-0（裸基线）** | 文档级默认粗标签 | 受控单路块检索（`UnifiedStore`） | 现有生成与人工/整步修订路径 | 测量粗标签污染、单路漏检、伪引用与缺乏差异化修订时的基准误差与耗时 |
+| **Sys-1（+点一）** | **本文 `CP-DCH`** | 受控单路块检索（`UnifiedStore`） | 现有生成与人工/整步修订路径 | 检验上游块级作用域治理对下游语义污染率与自动/人工复核权衡的净影响 |
+| **Sys-2（+点一+原生图对照）** | **本文 `CP-DCH`** | 原生无来源守门图扩展 | 现有生成与人工/整步修订路径 | 检验在块标签净化后，共享图缺少边级来源守门是否仍会导致跨作用域混入与溯源丢失 |
+| **Sys-3（+点一+点二）** | **本文 `CP-DCH`** | **本文 `SG-CCR / SP-PPR` + 槽位分级** | 现有生成与人工/整步修订路径 | 检验受控激活实体/关系拓扑与槽位缺项补检相对 R2 受控混合检索的边际收益 |
+| **Sys-4（完整闭环：+点一+点二+点三）** | **本文 `CP-DCH`** | **本文 `SG-CCR / SP-PPR` + 槽位分级** | **本文 `EC-DVR`（双路传播与四动作修订）** | 检验三阶段协同能否在关键遗漏率、同源异判组全对率、无关区误改率与复核耗时上相对强基线取得统计显著增益 |
 
-### 6.2 四条必须严守的学术防雷准则（Threats to Validity 防护）
+### 6.2 六条必须严守的学术防雷准则（Threats to Validity 防护）
 
-1. **严禁在同一数据集上调阈值再报准确率（防过拟合质疑）**：
-   - 点一的 `CP-DCH` 门限、点二的融合权重 $(\lambda_c, \lambda_e, \lambda_r, \gamma)$ 必须在 **Dev / Calibration 子集** 上确定，并在论文中附超参数敏感性曲线（如 $\gamma \in \{0, 0.5, 1, 2, 3\}$，$\lambda_c \in [0.2, 0.8]$），证明方法在宽参数区间内稳定优于基线，而非靠精细调参刷分。
+1. **开发、校准、盲测三分与成组防泄漏（严防同文档/同方案泄漏）**：
+   - 点一的 `CP-DCH` 参数与 LTT 阈值、点二的融合权重 $(\lambda_c, \lambda_e, \lambda_r, \gamma)$ 必须在独立 Dev / Calibration 子集上确定并附超参数敏感性曲线；
+   - **成组隔离原则**：所有划分均按**原始文档/方案、来源家族及其全部派生版本**成组隔离，近重复模板绝不跨集合；显著性检验按**独立文档/独立方案**而非单句做配对 Bootstrap 重抽样，报告 95% 置信区间（人工审阅试验同时考虑审阅者个体差异）。
 2. **严禁仅用嵌入向量加减合成查询充当主检索实验（防同义反复质疑）**：
    - 正式检索主表必须采用**自然语言查询集**（`MilScenario-Retrieval-360` + 公开多跳 QA 子集）；向量合成探针仅作为可控几何机理分析小节。
 3. **严禁“同一大模型既当裁判又当运动员”（防 LLM-as-a-Judge 偏置质疑）**：
-   - 点三中线上运行 L2 核验使用轻量模型或独立确定性 NLI 规则；而离线评测 `Citation Precision/Recall` 与 `CSCR` 时，必须采用**更强或异构的独立评测模型 + 至少 20%~30% 样本的人工双盲抽检核对**，并汇报自动评测器与人工标注的一致性（Cohen's $\kappa$ / Pearson $r$）。
-4. **严格保护真实生产库与遵守数据隔离**：
-   - 遵循仓库 `AGENTS.md` 规范：所有实验脚本只读读取 `unified_knowledge/versions/rev_208952193cb14e18bd412e6c57d862a6`（或在临时目录构造副本），SQLite 与 Chroma 写入实验一律指向 `$env:TEMP` 下的隔离临时实例，绝不污染用户生产数据库。
+   - 点三中线上 L2 核验使用轻量判别器或独立 NLI；离线评测由**双盲人工标注（两名标注者在不看模型输出时独立标注全部涉事位置、适用条件、允许动作与正确内容，分歧交第三人裁决并报告分歧率）**结合异构强评测模型交叉核对，汇报自动评测与人工的一致性。
+4. **试点决策与净收益账本（防过度工程化与“未检出差异当等效”）**：
+   - 正式大实验前先做最小试点（例如审计 20–30 次可追溯修订、访谈 3–5 名编写/审阅者，或先在少量公开会议/软件方案上跑通 G3/G4a/G6），并用真实频率核算人工净节时：$p \cdot s - (1-p)\cdot c - h$（其中 $p$ 为需差异化处理事件自然比例、$s$ 为单次节时、$c$ 为其余事件增加核查耗时、$h$ 为分摊维护耗时；若主要价值在于规避严重错误则单列错误代价）；
+   - 正式测试前预设可容忍关键错误增量 $\delta$ 与最小有意义节时 $m$：仅当相对最强基线的错误率差上界 $\le \delta$ 且节时下界 $> m$ 时才主张复核提效；样本量不足或置信区间过宽时如实报告“证据不足”。
+5. **离线修订单先行与生产库严格隔离**：
+   - 创新点三先以**离线候选修订单**形式开发与验证（输入为授权脱敏副本或合成夹具，输出“位置、原句、动作、理由、旧来源、新来源、建议改文、待核项”），**不向原库回写、不自动确认、不把未决内容沉淀为事实**；仅在实验验证价值后再无损接入主干，保留草稿保护、前置确认、版本冲突检查、请求幂等与失败保留旧版。
+   - 遵循仓库 `AGENTS.md` 与 [运行手册](RUNBOOK.md)：实验隔离必须**同时覆盖 SQLite、Chroma 与统一知识库**（`SCENARIO_DB_PATH` 仅隔离 SQLite），所有写入测试均在临时副本上执行，绝不污染 `src/lw_db/` 或生产知识目录。
+6. **诚实汇报边界与负结果预案**：
+   - 若复查文献发现“限定语感知的逐位置核查”等强基线已与本文某子模块等价，或某模块仅在人工依赖下有效而自动提取瓶颈未破，则如实限定结论边界（如定位为关系提取瓶颈分析、迁移验证或负结果讨论），绝不靠换缩写强行维持首创声称。
 
 ---
 
 ## 7. 分阶段研发与实验推进路线图
 
-建议按**“先离线零成本出数据验证假设 → 再模块化无损合入主干代码 → 最后跑端到端生成大表”**的顺序推进：
+建议按**“先最小试点与上限归因验证假设 → 再分阶段离线出盲测数据 → 验证通过后模块化无损合入主干 → 最后跑端到端与人工交叉复核”**的顺序推进：
 
 | 阶段 | 核心任务与交付物 | 涉及新增/修改文件建议 | 预估周期与开销 |
 | :---: | :--- | :--- | :--- |
-| **Phase 1<br/>（建库层定稿）** | 1. 构建并双盲核验 `MilChunk` 标注集，划分 Calibration / Test<br/>2. 在 `HybridKnowledgeClassifier.fuse()` 实现三态共识保留与保形校准 `CP-DCH`<br/>3. 升级 [evaluate_knowledge_classification.py](file:///d:/Workspace/Scenario/scripts/evaluate_knowledge_classification.py) 输出消融表与 Risk–Coverage 曲线数据 | `src/services/knowledge_classification_service.py`<br/>`src/config/knowledge_import.yml`<br/>`scripts/evaluate_knowledge_classification.py`<br/>`tests/unit/test_knowledge_import_service.py` | **2–3 天**<br/>0 Chat Token（全复用本地嵌入缓存） |
-| **Phase 2<br/>（检索层突破）** | 1. 编写离线图拓扑加载与 `SG-CCR` / `SP-PPR` 稀疏矩阵传播模块（按 `revision` 内存缓存）<br/>2. 构建 `MilScenario-Retrieval-360` 自然语言查询集与公开多跳多租户子集，跑完 R1–R8 主表与参数敏感性实验<br/>3. 在 `TieredRetriever` 增加血缘去膨胀与阶段槽位覆盖控制器，通过配置开关无损接入生产代码 | `src/services/unified_knowledge_store.py`<br/>`src/services/scoped_graph_ranker.py`（新增）<br/>`src/services/retrieval_service.py`<br/>`src/config/rag.yml`<br/>`scripts/evaluate_scoped_retrieval.py`（新增） | **4–5 天**<br/>仅数百条查询 Embedding 开销，矩阵迭代毫秒级 |
-| **Phase 3<br/>（使用与闭环层）** | 1. 实现 `ECCG` 依赖图构建器、L1 符号硬核验器与 L2 定向蕴含核验器<br/>2. 实现最小受影响段落定位、缺证回调补检与违约势单调接受局部补丁控制器<br/>3. 补齐沉淀元数据中的 `origin_chunk_id` 血缘追踪，构建 `MilScenario-Workflow` 跑完 G1–G6 与全链路 Sys-0~Sys-4 实验 | `src/services/dependency_verification_service.py`（新增）<br/>`src/services/generation_service.py`<br/>`src/services/citation_service.py`<br/>`src/services/knowledge_deposition_service.py`<br/>`scripts/evaluate_scenario_consistency.py`（新增） | **6–8 天**<br/>中等 Chat / Mini 模型调用开销（L1 优先大幅省费） |
-| **Phase 4<br/>（回归与图表整理）** | 1. 运行全量 `pytest`、`compileall`、前端契约测试确保零回归破坏<br/>2. 导出全部实验原始 JSON/CSV 账本与绘制论文级矢量图（消融柱状图、Risk-Coverage 曲线、检索延迟散点图、回退率下降曲线） | `tests/unit/`、`tests/integration/`、论文图表脚本 | **2 天** |
+| **Phase 0<br/>（试点审计与上限归因）** | 1. 复核第 8 章关键竞品文献全文（优先 [22][23][14][25][26]）并记录比对表<br/>2. 收集/构造小规模修订事件试点（含 1 个非军事域夹具），验证 `min_errors(g)` 与同源异判发生率<br/>3. 运行点一/点二 Oracle 上限归因实验，锁定各阶段真实优先级与停止标准 | 离线评测脚本与脱敏样本夹具（临时/实验目录，不改线上代码） | **2–3 天**<br/>极低模型开销，避免方向性返工 |
+| **Phase 1<br/>（建库层定稿）** | 1. 构建并双盲核验 `MilChunk-Gold` 标注集，按文档成组三分 Dev / Cal / Test<br/>2. 在 `HybridKnowledgeClassifier.fuse()` 实现独立纯语义共识判断与全决策链选择性风险校准（含 B4 真纯向量与 B5b 最小回退基线）<br/>3. 升级 [evaluate_knowledge_classification.py](../scripts/evaluate_knowledge_classification.py) 输出自动/缺省/复核三层指标与 Risk–Coverage 曲线 | `src/services/knowledge_classification_service.py`<br/>`src/config/knowledge_import.yml`<br/>`scripts/evaluate_knowledge_classification.py`<br/>`tests/unit/test_knowledge_import_service.py` | **3–4 天**<br/>0 Chat Token（复用本地嵌入缓存） |
+| **Phase 2<br/>（检索层突破）** | 1. 编写离线图拓扑加载与 `SG-CCR` / `SP-PPR` 稀疏矩阵模块（按 `revision` 缓存，含纯域内 $\gamma=0$ 与范围外扰动测试）<br/>2. 构建 `MilScenario-Retrieval-360` 自然语言查询集与公开多跳多作用域子集，跑完 R1–R8（重点对比 R2 受控混合检索）<br/>3. 在 `TieredRetriever` 增加**来源—槽位联合去膨胀**与缺项补检开关，无损接入 | `src/services/unified_knowledge_store.py`<br/>`src/services/scoped_graph_ranker.py`（新增）<br/>`src/services/retrieval_service.py`<br/>`src/config/rag.yml`<br/>`scripts/evaluate_scoped_retrieval.py`（新增） | **4–5 天**<br/>数百条查询 Embedding 开销，实测延迟分布 |
+| **Phase 3<br/>（使用与修订核心层）** | 1. 先实现**离线候选修订单引擎**：双路 `ECCG`（先人工依赖测上限，再自动提取）、L1/L2 分层核验、引文/结论双路传播、四动作决策与必答保留门控<br/>2. 构建 `MilScenario-Workflow`（M1–M5）与非军事可迁移集，跑完 G0–G6（重点对比 G3 全上下文逐位置与 G4a/G4b）及全链路 Sys-0~Sys-4<br/>3. 组织小规模人工交叉审阅试验；验证达标后再按需无损接入主干与血缘沉淀元数据 | `src/services/dependency_verification_service.py`（新增）<br/>`src/services/generation_service.py`<br/>`src/services/citation_service.py`<br/>`src/services/knowledge_deposition_service.py`<br/>`scripts/evaluate_scenario_consistency.py`（新增） | **7–9 天**<br/>中等 Chat / Mini 模型调用开销（L1 优先省费） |
+| **Phase 4<br/>（回归与论文图表整理）** | 1. 运行全量 `pytest`、`compileall`、前端契约测试确保零回归破坏<br/>2. 导出全部实验原始 JSON/CSV 账本、95% Bootstrap 区间与论文级矢量图（Risk–Coverage 曲线、范围外敏感性图、同源异判分歧矩阵、人工复核箱线图） | `tests/unit/`、`tests/integration/`、论文图表脚本 | **2–3 天** |
 
 ---
 
 ## 8. 核心参考文献库（已核验题录与引用角色）
 
-以下文献均经核实作者、标题、发表载体与年份，可直接作为学位论文综述（第 1–2 章）与各创新章（第 3–5 章）的权威对照锚点：
+> **引用复核提示**：以下综合保留原稿核验题录并吸纳评审查新补全的核心直接相关工作；正式开题或投稿前，应对其中标记为预印本（尤其 2026 年 arXiv 条目）和工作坊条目的最终发表版本、页码及全文方法细节做逐篇核查，并以 [22][23][14][25][26] 为种子完成前向被引与后向参考文献追踪。
 
 ### A. 结构上下文分块、不确定性校准与选择性文本分类（支撑创新点一）
 
 1. **Late Chunking** — Michael Günther, Isabelle Mohr, Daniel J. Williams, Bo Wang, Han Xiao. *Late Chunking: Contextual Chunk Embeddings Using Long-Context Embedding Models*. arXiv:2409.04701, 2024.
    - **引用角色**：论证传统孤立切块导致跨段落指代与章节语境丢失的问题，对比说明本文保留 `heading_path` 结构上下文与同界段落打包的设计动机。
 2. **Contextual Retrieval** — Anthropic Research. *Introducing Contextual Retrieval*. Technical Report, 2024.
-   - **引用角色**：对比建库阶段逐块调用 LLM 生成上下文摘要的高昂成本，凸显本文“结构元数据剥离 + 零对话模型混合分类 + 100% 向量缓存复用”的低成本工程与算法优势。
+   - **引用角色**：对比建库阶段逐块调用 LLM 生成上下文摘要的高昂成本，凸显本文“结构元数据剥离 + 零对话模型混合分类 + 向量缓存复用”的低成本路线。
 3. **Selective Classification for Deep Neural Networks** — Yonatan Geifman, Ran El-Yaniv. *Selective Classification for Deep Neural Networks*. Advances in Neural Information Processing Systems (NeurIPS), arXiv:1705.08500, 2017.
-   - **引用角色**：选择性分类（Learning with a Reject Option）与风险—覆盖率曲线（Risk-Coverage Curve / AURC）的经典理论基础，支撑本文 `CP-DCH` 的拒识评价体系。
-4. **Gentle Introduction to Conformal Prediction** — Anastasios N. Angelopoulos, Stephen Bates. *Conformal Prediction: A Gentle Introduction*. Foundations and Trends in Machine Learning, 16(4): 494–591, 2023.
-   - **引用角色**：支撑本文利用独立校准集自动确定规则盲区补盲阈值 $\hat{\tau}_{1-\delta}$ 的分布无关统计风险上界理论。
-5. **Conformal Language Modeling** — Victor Quach, Adam Fisch, Tal Schuster, Adam Yala, Jae Ho Sohn, Tommi S. Jaakkola, Regina Barzilay. *Conformal Language Modeling*. International Conference on Learning Representations (ICLR), arXiv:2306.10193, 2024.
-   - **引用角色**：证明未校准的模型对数几率/余弦Softmax得分不等于真实正确概率，支撑本文对长块—短原型相似度偏移进行分布校准的必要性。
+   - **引用角色**：选择性分类与风险—覆盖率曲线（Risk–Coverage / AURC）的经典理论基础；明确“有拒识”本身并非创新，需论证其对实际错标与复核成本的净改善。
+4. **Learn then Test (LTT)** — Anastasios N. Angelopoulos, Stephen Bates, Emmanuel J. Candès, Michael I. Jordan, Lihua Lei. *Learn then Test: Calibrating Predictive Algorithms to Achieve Risk Control*. arXiv:2110.01052, 2021.
+   - **引用角色**：支撑本文全决策链阈值校准的严格多重假设检验与有限样本风险控制协议，修正简单经验比率不能自动导出高概率上界的问题。
+5. **Gentle Introduction to Conformal Prediction** — Anastasios N. Angelopoulos, Stephen Bates. *Conformal Prediction: A Gentle Introduction*. Foundations and Trends in Machine Learning, 16(4): 494–591, 2023.
+   - **引用角色**：分布无关统计校准的综述基础，说明独立同分布与聚类单元假设的边界。
+6. **Conformal Language Modeling** — Victor Quach, Adam Fisch, Tal Schuster, Adam Yala, Jae Ho Sohn, Tommi S. Jaakkola, Regina Barzilay. *Conformal Language Modeling*. ICLR, arXiv:2306.10193, 2024.
+   - **引用角色**：说明未校准的原始相似度/对数几率不等于真实正确概率，支撑对长块—短原型相似度分布偏移进行校准的动机。
 
 ### B. 图检索增强生成（GraphRAG）、自适应路由与可溯源隔离（支撑创新点二）
 
-6. **LightRAG** — Zirui Guo, Lianghao Xia, Yanhua Yu, Tu Ao, Chao Huang. *LightRAG: Simple and Fast Retrieval-Augmented Generation*. Findings of the Association for Computational Linguistics: EMNLP 2025 (arXiv:2410.05779, 2024).
-   - **引用角色**：本项目底层图索引架构直接基线；指出其在单租户开放域高效，但在红蓝共享图谱中合并实体描述会导致跨阵营串扰与块级引用偏移丢失。
-7. **HippoRAG** — Bernal Jiménez Gutiérrez, Yiheng Shu, Yu Gu, Michihiro Yasunaga, Yu Su. *HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models*. Advances in Neural Information Processing Systems (NeurIPS), arXiv:2405.14831, 2024.
-   - **引用角色**：利用知识图谱上个性化 PageRank（PPR）与节点特异性（Node Specificity）实现单步多跳检索的代表作，作为本文图传播机制的重要理论参照。
-8. **HippoRAG 2** — Bernal Jiménez Gutiérrez, Yiheng Shu, Weijian Qi, Sizhe Zhou, Yu Su. *From RAG to Memory: Non-Parametric Continual Learning for Large Language Models*. International Conference on Machine Learning (ICML), arXiv:2502.14802, 2025.
-   - **引用角色**：引入 Passage–Entity 二部图稠密—稀疏融合游走的最强相近基线（对应基线 `R6`）；本文在其基础上原创性提出**边级来源守门投影**与**作用域纯度重加权 $\rho(e \mid S_q)^\gamma$**，解决对抗性多阵营枢纽节点泄密问题。
-9. **GraphRAG** — Darren Edge, Ha Trinh, Newman Cheng, Joshua Bradley, Alex Chao, Apurva Mody, Steven Truitt, Jonathan Larson. *From Local to Global: A Graph RAG Approach to Query-Focused Summarization*. arXiv:2404.16130, 2024.
-   - **引用角色**：对比社区摘要（Community Summaries）在多租户/多阵营场景下的权限继承困境（摘要混入受限源文档即造成泄露），论证本文“图仅做受控结构路由、证据 100% 落回原始文本块”的设计优越性。
-10. **GraphRAGProv** — Wadie El Amrani, Luis Galárraga. *GraphRAG Meets How-Provenance*. arXiv preprint, October 2026.
-    - **引用角色**：2026 年最新图检索溯源研究，支撑本文在图传播过程中维护从实体/关系边到原始文本块区间（`source_id` & `location.segments`）严格派生血缘的学术前沿性。
-11. **Adaptive-RAG** — Soyeong Jeong, Jinheon Baek, Sukmin Cho, Sung Ju Hwang, Jong C. Park. *Adaptive-RAG: Learning to Adapt Retrieval-Augmented Large Language Models through Question Complexity*. Proceedings of NAACL 2024 (arXiv:2403.14403).
-    - **引用角色**：按复杂度自适应路由检索策略的代表作；对比说明本文不仅看查询复杂度，更结合**审核状态、来源独立性与阶段必填要素槽位覆盖度**进行缺项定向回退。
-12. **A2RAG** — Jia-Te Liu, Ze-Bin Chen, Zheng-Yi Yang, et al. *A2RAG: Adaptive Agentic Graph Retrieval for Cost-Aware and Reliable Reasoning*. ICDEW 2026.
-    - **引用角色**：2026 年证据充分性驱动的成本感知图检索框架，支撑本文 Tier-1 Chroma 到 Tier-2 `SP-PPR` 的按需充分性控制器设计。
-13. **CRAG** — Shi-Qi Yan, Jia-Chen Gu, Yun Zhu, Zhen-Hua Ling. *Corrective Retrieval Augmented Generation*. arXiv:2401.15884, 2024.
-    - **引用角色**：支撑检索结果质量评估与低置信回退纠偏机制的相关工作综述。
+7. **LightRAG** — Zirui Guo, Lianghao Xia, Yanhua Yu, Tu Ao, Chao Huang. *LightRAG: Simple and Fast Retrieval-Augmented Generation*. Findings of EMNLP 2025 (arXiv:2410.05779, 2024).
+   - **引用角色**：本项目底层图索引架构直接基线；指出其在共享图谱中合并实体描述会导致跨作用域串扰与块级引用偏移丢失。
+8. **HippoRAG** — Bernal Jiménez Gutiérrez, Yiheng Shu, Yu Gu, Michihiro Yasunaga, Yu Su. *HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models*. NeurIPS 2024 (arXiv:2405.14831).
+   - **引用角色**：利用知识图谱个性化 PageRank（PPR）与节点特异性实现单步多跳检索的代表作，作为图传播机制的理论参照。
+9. **HippoRAG 2** — Bernal Jiménez Gutiérrez, Yiheng Shu, Weijian Qi, Sizhe Zhou, Yu Su. *From RAG to Memory: Non-Parametric Continual Learning for Large Language Models*. ICML 2025 (arXiv:2502.14802).
+   - **引用角色**：Passage–Entity 二部图稠密—稀疏融合游走的最强相近基线（对应 `R6`）；本文对比其标准作用域裁剪与纯度加权方案的精度及范围外敏感性权衡。
+10. **GraphRAG** — Darren Edge, Ha Trinh, Newman Cheng, Joshua Bradley, Alex Chao, Apurva Mody, Steven Truitt, Jonathan Larson. *From Local to Global: A Graph RAG Approach to Query-Focused Summarization*. arXiv:2404.16130, 2024.
+    - **引用角色**：对比社区摘要在多作用域场景下混入非目标源文档的问题，论证“图做受控结构路由、证据落回原始文本块”的设计边界。
+11. **GraphRAGProv** — Wadie El Amrani, Luis Galárraga. *GraphRAG Meets How-Provenance*. arXiv preprint, 2026 (`arXiv:2610.37237`).
+    - **引用角色**：图检索溯源先例，提醒“查图再回原文”已有相关工作，本文须在受控作用域与槽位缺项补检中证明具体增益。
+12. **Adaptive-RAG** — Soyeong Jeong, Jinheon Baek, Sukmin Cho, Sung Ju Hwang, Jong C. Park. *Adaptive-RAG: Learning to Adapt Retrieval-Augmented Large Language Models through Question Complexity*. NAACL 2024 (arXiv:2403.14403).
+    - **引用角色**：自适应检索路由代表作；对比说明本文额外结合审核状态、来源—槽位去膨胀与阶段必填槽位覆盖度进行定向回退。
+13. **A2RAG** — Jia-Te Liu, Ze-Bin Chen, Zheng-Yi Yang, et al. *A2RAG: Adaptive Agentic Graph Retrieval for Cost-Aware and Reliable Reasoning*. ICDEW 2026 (`10.1109/ICDEW71238.2026.00024`, `arXiv:2601.21162`).
+    - **引用角色**：充分性驱动的成本感知图检索框架，作为本文 Tier-1 到 Tier-2 按需补检机制的直接对照先例。
+14. **LEDGER** — Mike Hang Wang, Utkarsh Garg, Reza Davari, Huitian Jiao, Hao Cheng, Baolin Peng, Si-Qing Chen, Tao Ge. *LEDGER: Scaling Agentic Document Editing with Dependency-aware Graph Retrieval*. Findings of ACL 2026 (`2026.findings-acl.515`).
+    - **引用角色**：同时建立语义和结构依赖图以定位受影响文档元素并选择编辑上下文的直接强基线（对应 `G4b`），不得简化为仅按段落相似度；本文重点检验在其基础上区分引文传播与结论传播及四动作决策的增益。
+15. **CRAG** — Shi-Qi Yan, Jia-Chen Gu, Yun Zhu, Zhen-Hua Ling. *Corrective Retrieval Augmented Generation*. arXiv:2401.15884, 2024.
+    - **引用角色**：检索质量评估与低置信纠偏回退机制的相关工作综述。
 
-### C. 引用忠实度核验、依赖图局部文档编辑与受控自我修复（支撑创新点三）
+### C. 引用核验、证据变更选择性修订、需求跟踪与人工核查（支撑创新点三）
 
-14. **LEDGER** — Mike Hang Wang, Utkarsh Garg, Reza Davari, Huitian Jiao, Hao Cheng, Baolin Peng, Si-Qing Chen, Tao Ge. *LEDGER: Scaling Agentic Document Editing with Dependency-aware Graph Retrieval*. Findings of the Association for Computational Linguistics: ACL 2026.
-    - **引用角色**：2026 年顶会最直接相关工作（对应基线 `G4`），证明依赖图局部编辑相比全篇重写可大幅提升一致性并节省 Token；本文将其从纯文本段落依赖拓展至**“多步硬约束 × 作用域外部证据 × 原子断言 × 段落区间”的四元异构依赖图（`ECCG`）**。
-15. **ALCE** — Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen. *Enabling Large Language Models to Generate Text with Citations*. Proceedings of EMNLP 2023 (arXiv:2305.14627).
-    - **引用角色**：可溯源引用生成的国际标准评测协议，直接定义本文点三实验的 `Citation Precision`、`Citation Recall` 与 `Citation F1` 指标。
-16. **Cited but Not Verified** — Hailey Onweller, Elias Lumer, Austin Huber, Pia Ramchandani, Vamse Kumar Subbiah, Corey Feld. *Cited but Not Verified: Parsing and Evaluating Source Attribution in LLM Deep Research Agents*. arXiv preprint, May 2026.
-    - **引用角色**：2026 年最新实证研究，揭示 Agent 系统普遍存在“形式带引用编号但原文并不支撑断言”的伪归因现象，直接佐证本文从 `CitationStream` 形式校验升级到分层语义/阵营核验的紧迫性。
-17. **MiniCheck** — Liyan Tang, Philippe Laban, Greg Durrett. *MiniCheck: Efficient Fact-Checking of LLMs on Grounding Documents*. Proceedings of EMNLP 2024 (arXiv:2404.10774).
-    - **引用角色**：高效句子级文档蕴含事实核查方法，支撑本文 L2 定向神经语义蕴含核验器的低成本实现路线。
-18. **Self-RAG** — Akari Asai, Zeqiu Wu, Yizhong Wang, Avirup Sil, Hannaneh Hajishirzi. *Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection*. International Conference on Learning Representations (ICLR), arXiv:2310.11511, 2024.
-    - **引用角色**：生成—反思—补检闭环的经典文献，对比说明本文无需重训基座大模型，而是通过神经—符号核验与缺证回调实现零训练成本受控闭环。
-19. **Reflexion / Self-Refine** — Noah Shinn et al., *Reflexion: Language Agents with Verbal Reinforcement Learning* (NeurIPS 2023, arXiv:2303.11366); Aman Madaan et al., *Self-Refine: Iterative Refinement with Self-Feedback* (NeurIPS 2023, arXiv:2303.17651).
-    - **引用角色**：作为基线 `G2` 的理论来源，对比纯大模型无外部确定性锚点的自由反思易产生“越改越偏”和无关段落误改，凸显本文**L1 符号硬校验 + 违约势严格下降单调门控**的理论必要性。
-20. **ReAct** — Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, Yuan Cao. *ReAct: Synergizing Reasoning and Acting in Language Models*. International Conference on Learning Representations (ICLR), arXiv:2210.03629, 2023.
-    - **引用角色**：作为本项目现有分步工具调用 Agent 的基础范式说明（明确将其归为系统工程基座而非本文主张的算法创新点）。
+16. **ALCE** — Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen. *Enabling Large Language Models to Generate Text with Citations*. EMNLP 2023 (`2023.emnlp-main.398`, `arXiv:2305.14627`).
+    - **引用角色**：可溯源引用生成国际评测标准，定义 `Citation Precision / Recall / F1`。
+17. **SIDE** — Fabio Petroni et al. *Improving Wikipedia verifiability with AI*. Nature Machine Intelligence 5, 1142–1148, 2023 (`10.1038/s42256-023-00726-1`).
+    - **引用角色**：发现引用支持不足并推荐更好替代出处的经典先例，提醒“仅提出换引文”不具首创性。
+18. **RARR** — Luyu Gao, Zhuyun Dai, Panupong Pasupat, Anthony Chen, Arun Tejasvi Chaganty, Yicheng Fan, Vincent Y. Zhao, Ni Lao, Hongrae Lee, Da-Cheng Juan, Kelvin Guu. *RARR: Researching and Revising What Language Models Say, Using Language Models*. ACL 2023 (`2023.acl-long.910`).
+    - **引用角色**：查证后尽量保留原文进行最小修订的经典先例，作为局部保真修订的历史脉络参照。
+19. **Cited but Not Verified** — Hailey Onweller, Elias Lumer, Austin Huber, Pia Ramchandani, Vamse Kumar Subbiah, Corey Feld. *Cited but Not Verified: Parsing and Evaluating Source Attribution in LLM Deep Research Agents*. arXiv preprint, May 2026.
+    - **引用角色**：实证揭示 Agent 系统“有引用编号但原文不蕴含”的伪归因现象，佐证分离编号校验与语义蕴含的必要性。
+20. **MiniCheck** — Liyan Tang, Philippe Laban, Greg Durrett. *MiniCheck: Efficient Fact-Checking of LLMs on Grounding Documents*. EMNLP 2024 (`arXiv:2404.10774`).
+    - **引用角色**：高效句子级文档蕴含事实核查方法，支撑本文 L2 定向神经语义核验器的低成本实现。
+21. **Self-RAG / Reflexion / Self-Refine / ReAct** — Akari Asai et al., *Self-RAG* (ICLR 2024, `arXiv:2310.11511`); Noah Shinn et al., *Reflexion* (NeurIPS 2023, `arXiv:2303.11366`); Aman Madaan et al., *Self-Refine* (NeurIPS 2023, `arXiv:2303.17651`); Shunyu Yao et al., *ReAct* (ICLR 2023, `arXiv:2210.03629`).
+    - **引用角色**：生成—反思—补检与工具调用 Agent 的基础范式与基线 `G2` 来源（明确归为工程基座与对照基线）。
+22. **CLAIMWRITER / CLAIMPROBE** — Hayashi et al. *Redesigning and Auditing Deep Research Writing for Faithful Reports*. arXiv preprint, 2026 (`arXiv:2608.28643`).
+    - **引用角色**：**与创新点三最直接重叠的竞品之一**（涵盖来源-断言关联、必答事实召回与来源变化后的局部报告修订，对应 `G4b`）；本文必须单测同一来源更新在多阶段文档不同出现位置触发不同动作（同源异判）时的差异化表现。
+23. **When Facts Change, Which Decisions Break?** — Retinraj. *When Facts Change, Which Decisions Break? Dependency-Aware Context Graphs for Agents*. arXiv preprint, 2026 (`arXiv:2611.19859`).
+    - **引用角色**：**与创新点三高度重叠的直接竞品**（研究字段依赖、影响 vs 真正失效、替代支撑遗漏与选择性修复成本）；本文在此基础上重点区分“结论不变但引文需换（`RECITE`）”与“原始事实未变但需求改变导致推论失效（`REVISE`）”两类双路传播情形。
+24. **Knowledge Pull Requests** — Martin & Van Durme. *Knowledge Pull Requests for Continual Document Authoring*. arXiv preprint, 2026 (`arXiv:2609.26634`).
+    - **引用角色**：研究新断言去重、冲突提示与章节路由，区分知识变更与文本差异；提醒不把“可解释修订单”单独声称为首创，而是聚焦同一变更跨已确认步骤的差异化后果。
+25. **ContextTrace** — Vinayaka. *Groundedness Is Not Truth: Evidence-Chain Forensics for Retrieval-Augmented Generation*. GroundLM 2026 Workshop (`2026.groundlm-1.54`).
+    - **引用角色**：分离断言支撑、引文状态、来源状况与弃答的直接先例，支撑本文四维核验拆解与严谨对照协议。
+26. **The Citation Expansion Trap** — Jiawei Li. *The Citation Expansion Trap: Operating-Point Control for Fixed-Answer Multi-Hop RAG Citation Repair*. GroundLM 2026 Workshop (`2026.groundlm-1.25`).
+    - **引用角色**：在答案固定时修复证据集/引文的直接先例，提醒完整对照实验中必须允许强基线只换引用（`RECITE`），不能强迫基线重写正文。
+27. **动态需求跟踪** — 李引、李娟、李明树.《动态需求跟踪方法及跟踪精度问题研究》. 《软件学报》2009, 20(2): 177–192（期刊条目 `3365`）.
+    - **引用角色**：软件工程领域的变更请求、影响分析与动态跟踪理论根基，说明本研究扎根于需求工程与信息检索交叉脉络，而非凭空虚构的新子领域。
+28. **User-Centric Evidence Ranking** — Alt et al. *User-Centric Evidence Ranking for Attribution and Fact Verification*. EACL 2026 (`2026.eacl-long.340`).
+    - **引用角色**：面向用户的证据组织与核查负担评测先例，指导本文 5.5 节小规模人工交叉复核试验设计（重点检验集中展示同源资料时审阅者是否仍能识别同源异判、避免批量误批）。
+29. **Implicit Temporal Reasoning for Evidence-Based Fact-Checking** — Allein et al. *Implicit Temporal Reasoning for Evidence-Based Fact-Checking*. Findings of EACL 2023 (`2023.findings-eacl.13`).
+    - **引用角色**：时间感知事实核查先例，提醒不将“加入时间条件字段”本身声称为首创，而将其作为历史回顾与现行安排分离判定中的必要上下文条件。
