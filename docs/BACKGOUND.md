@@ -27,7 +27,7 @@
 ## **第一段引用来源（仅用于需求与代价论证）**
 
 - **`[1]` U.S. Army (2024)** — *FM 5-0: Planning and Orders Production*（2024 年 11 月版，替代 2022 年 5 月版）。确立军事规划分阶段生成方案与命令的标准流程。
-- **`[2]` Goecks & Waytowich (2024)** — *COA-GPT*. *ICMCIS 2024*（IEEE，[DOI](https://doi.org/10.1109/ICMCIS61231.2024.10540749)，[arXiv:2402.01786](https://arxiv.org/abs/2402.01786)）。指出传统军事决策流程数据密集、高度依赖人工且耗时。
+- **`[2]` Goecks & Waytowich (2024)** — *COA-GPT*. *ICMCIS 2024*（IEEE，[DOI](https://doi.org/10.1109/ICMCIS61231.2024.10540749)，[arXiv:2402.01786](https://arxiv.org/abs/2402.01786)）。指出传统军事决策流程数据密集、高度依赖人工且耗时。同时将 FM 5-0 条令引入行动方案拟制，并支持按指挥员反馈迭代修正。
 - **`[3]` Hans et al. (2025)** — *Towards AI-Assisted Generation of Military Training Scenarios*. arXiv 预印本（[2511.07690](https://arxiv.org/abs/2511.07690)）。指出复杂、可适应的军事训练想定与作战命令编制传统上繁重且耗费资源。
 - **`[4]` Hays & White (2024)** — *Using LLMs for Tabletop Exercises within the Security Domain*. arXiv 预印本（[2403.01626](https://arxiv.org/abs/2403.01626)）。指出安全桌面推演依赖高成本、重人力的专家设计想定。
 - **`[5]` Dhulipala et al. (2026)** — *W-RAG*. arXiv 预印本（[2608.22081](https://arxiv.org/abs/2608.22081)）。支撑企业多源异构规范文档（政策、法规、技术文档、部门指南）综合起草的现实需求。*(此处仅引其任务背景，不提前展开其检索方法。)*
